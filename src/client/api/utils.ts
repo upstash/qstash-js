@@ -18,8 +18,7 @@ export const getProviderInfo = (
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   const baseProvider = provider ?? upstash();
 
-  // use upstash token if it's not set. Set it on a copy: the caller's provider
-  // may be shared by clients with different tokens.
+  // use upstash token if it's not set
   const finalProvider =
     baseProvider.owner === "upstash" && !baseProvider.token
       ? Object.assign(
