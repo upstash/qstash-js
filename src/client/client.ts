@@ -1,5 +1,6 @@
 import { DLQ } from "./dlq";
 import type { Duration } from "./duration";
+import { QstashError } from "./error";
 import { FlowControlApi } from "./flow-control";
 import { HttpClient, type Requester, type RetryConfig } from "./http";
 import { Chat } from "./llm/chat";
@@ -694,11 +695,19 @@ export class Client {
   /**
    * Batch publish messages to QStash.
    *
+   * Raw batch bodies must be strings. Use `batchJSON` to serialize JSON values.
+   *
    * @see node_modules/@upstash/qstash/docs/examples/publish.mdx
    */
   public async batch(request: PublishBatchRequest[]): Promise<PublishResponse<PublishRequest>[]> {
     const messages = [];
     for (const message of request) {
+      if (message.body !== undefined && typeof message.body !== "string") {
+        throw new QstashError(
+          "Batch message body must be a string. Use batchJSON for JSON or publish for other body types."
+        );
+      }
+
       const headers = wrapWithGlobalHeaders(
         processHeaders(message),
         this.http.headers,
