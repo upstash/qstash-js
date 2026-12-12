@@ -6,6 +6,7 @@ import {
   withDevModeHint,
 } from "./utils";
 import { shouldUseDevelopmentMode, getDevelopmentCredentials, DEV_PREFIX } from "../../dev-server";
+import { getSafeEnvironment } from "../utils";
 
 type SigningKeys = {
   currentSigningKey?: string;
@@ -17,10 +18,20 @@ type ReceiverCredentialConfig = {
   regionFromHeader?: string;
   config?: SigningKeys;
   devMode?: boolean;
+  allowBundledDefaults?: boolean;
 };
 
 type CredentialsWithRegion = Required<SigningKeys> & {
   region?: QStashRegion;
+};
+
+/** Runs a literal `process.env.X` read, returning undefined on runtimes without `process`. */
+const readEnv = (read: () => string | undefined): string | undefined => {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -42,6 +53,7 @@ export const getReceiverSigningKeys = ({
   regionFromHeader,
   config,
   devMode,
+  allowBundledDefaults = false,
 }: ReceiverCredentialConfig): CredentialsWithRegion | undefined => {
   // 0. Dev mode takes highest priority
   if (shouldUseDevelopmentMode(devMode, environment)) {
@@ -94,20 +106,17 @@ export const getReceiverSigningKeys = ({
 
   // 3. Use default credentials
   const defaultCreds = readReceiverEnvironmentVariables(environment);
-  if (defaultCreds.QSTASH_CURRENT_SIGNING_KEY && defaultCreds.QSTASH_NEXT_SIGNING_KEY) {
+  const currentSigningKey =
+    defaultCreds.QSTASH_CURRENT_SIGNING_KEY ??
+    (allowBundledDefaults ? readEnv(() => process.env.QSTASH_CURRENT_SIGNING_KEY) : undefined);
+  const nextSigningKey =
+    defaultCreds.QSTASH_NEXT_SIGNING_KEY ??
+    (allowBundledDefaults ? readEnv(() => process.env.QSTASH_NEXT_SIGNING_KEY) : undefined);
+  if (currentSigningKey && nextSigningKey) {
     return {
-      currentSigningKey: defaultCreds.QSTASH_CURRENT_SIGNING_KEY,
-      nextSigningKey: defaultCreds.QSTASH_NEXT_SIGNING_KEY,
+      currentSigningKey,
+      nextSigningKey,
     };
-  }
-};
-
-/** Runs a literal `process.env.X` read, returning undefined on runtimes without `process`. */
-const readEnv = (read: () => string | undefined): string | undefined => {
-  try {
-    return read();
-  } catch {
-    return undefined;
   }
 };
 
@@ -119,20 +128,39 @@ const readEnv = (read: () => string | undefined): string | undefined => {
 export const getVerifierSigningKeys = (
   config: (SigningKeys & { devMode?: boolean }) | undefined
 ): SigningKeys => {
+  if (config?.currentSigningKey && config.nextSigningKey) {
+    return {
+      currentSigningKey: config.currentSigningKey,
+      nextSigningKey: config.nextSigningKey,
+    };
+  }
+
+  // Read dev mode and multi-region from the same runtime env object Receiver uses
+  // (not literal `process.env.X` reads that bundlers can inline while runtime
+  // `process` is absent), so getVerifierSigningKeys and Receiver never disagree.
+  const runtimeEnvironment = getSafeEnvironment();
+  if (shouldUseDevelopmentMode(config?.devMode, runtimeEnvironment)) {
+    return {
+      currentSigningKey: config?.currentSigningKey,
+      nextSigningKey: config?.nextSigningKey,
+    };
+  }
+
+  if (
+    !config?.currentSigningKey &&
+    !config?.nextSigningKey &&
+    getRegionFromEnvironment(runtimeEnvironment)
+  ) {
+    return {};
+  }
+
   // Literal `process.env.X` reads so keys inlined by bundlers still resolve.
   const currentSigningKey =
     config?.currentSigningKey ?? readEnv(() => process.env.QSTASH_CURRENT_SIGNING_KEY);
   const nextSigningKey =
     config?.nextSigningKey ?? readEnv(() => process.env.QSTASH_NEXT_SIGNING_KEY);
 
-  if (
-    !currentSigningKey &&
-    !nextSigningKey &&
-    !readEnv(() => process.env.QSTASH_REGION) &&
-    !shouldUseDevelopmentMode(config?.devMode, {
-      QSTASH_DEV: readEnv(() => process.env.QSTASH_DEV),
-    })
-  ) {
+  if (!currentSigningKey && !nextSigningKey) {
     throw new Error(
       withDevModeHint(
         "currentSigningKey and nextSigningKey are required, either in the config or as env variables (QSTASH_CURRENT_SIGNING_KEY and QSTASH_NEXT_SIGNING_KEY)",
