@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { describe, expect, test } from "bun:test";
 import { Client } from "./client";
+import type { MessageLog } from "./types";
 import { MOCK_QSTASH_SERVER_URL, mockQStashServer } from "./workflow/test-utils";
 import { eventually } from "./test-utils";
 
@@ -292,5 +293,126 @@ describe("events (deprecated)", () => {
 
     expect(result.events).toBeDefined();
     expect(Array.isArray(result.events)).toBe(true);
+  });
+});
+
+describe("logs.messages", () => {
+  const client = new Client({ token: process.env.QSTASH_TOKEN! });
+
+  test(
+    "should return the message once with its logs",
+    async () => {
+      const label = `logs-messages-${Date.now()}`;
+      const { messageId } = await client.publish({
+        url: "https://example.com",
+        body: "logs-messages-test",
+        label,
+      });
+
+      await eventually(
+        async () => {
+          const result = await client.logs.messages({ filter: { label } });
+          expect(result.messages.length).toBe(1);
+          const message = result.messages[0];
+          expect(message.messageId).toBe(messageId);
+          expect(message.url).toBe("https://example.com");
+          expect(message.labels).toEqual([label]);
+          expect(message.logs.length).toBeGreaterThan(0);
+          expect(message.logs[0]).not.toHaveProperty("url");
+          expect(message.logs[0]).not.toHaveProperty("messageId");
+          expect(message.state).toBeDefined();
+        },
+        { timeout: 20_000, interval: 1000 }
+      );
+    },
+    { timeout: 30_000 }
+  );
+});
+
+describe("logs.messages - mocked", () => {
+  const token = "mock-token";
+
+  test("should call /v2/logs/messages with the logs filters", async () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+    await mockQStashServer({
+      execute: async () => {
+        await client.logs.messages({
+          filter: { urlGroup: "group", label: ["a", "b"], state: "FAILED" },
+          cursor: "123",
+          count: 5,
+        });
+      },
+      responseFields: { body: { messages: [] }, status: 200 },
+      receivesRequest: {
+        method: "GET",
+        token,
+        url: `${MOCK_QSTASH_SERVER_URL}/v2/logs/messages?count=5&label=a&label=b&state=FAILED&topicName=group&cursor=123`,
+      },
+      validateRequest: (request) => {
+        const parameters = new URL(request.url).searchParams;
+        expect(parameters.get("topicName")).toBe("group");
+        expect(parameters.getAll("label")).toEqual(["a", "b"]);
+        expect(parameters.has("groupBy")).toBe(false);
+      },
+    });
+  });
+
+  test("should send messageIds as repeated query params", async () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+    await mockQStashServer({
+      execute: async () => {
+        await client.logs.messages({ messageIds: ["id-1", "id-2"] });
+      },
+      responseFields: { body: { messages: [] }, status: 200 },
+      receivesRequest: {
+        method: "GET",
+        token,
+        url: `${MOCK_QSTASH_SERVER_URL}/v2/logs/messages?messageIds=id-1&messageIds=id-2`,
+      },
+    });
+  });
+
+  test("should parse messages and map topicName to urlGroup", async () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+    const message: MessageLog = {
+      messageId: "msg-1",
+      url: "https://example.com",
+      topicName: "group",
+      header: { "Content-Type": ["text/plain"] },
+      body: "aGVsbG8=",
+      method: "POST",
+      labels: ["a"],
+      state: "DELIVERED",
+      logs: [
+        { time: 1, state: "CREATED" },
+        { time: 2, state: "ACTIVE" },
+        { time: 3, state: "DELIVERED", responseStatus: 200, duration: 12 },
+      ],
+    };
+    let result: Awaited<ReturnType<typeof client.logs.messages>> | undefined;
+    await mockQStashServer({
+      execute: async () => {
+        result = await client.logs.messages();
+      },
+      responseFields: { body: { cursor: "next", messages: [message] }, status: 200 },
+      receivesRequest: {
+        method: "GET",
+        token,
+        url: `${MOCK_QSTASH_SERVER_URL}/v2/logs/messages`,
+      },
+    });
+    expect(result).toEqual({ cursor: "next", messages: [{ ...message, urlGroup: "group" }] });
+  });
+
+  test("should keep client.logs() working next to client.logs.messages()", async () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+    await mockQStashServer({
+      execute: async () => {
+        const result = await client.logs();
+        expect(result.logs).toEqual([]);
+      },
+      responseFields: { body: { events: [] }, status: 200 },
+      receivesRequest: { method: "GET", token, url: `${MOCK_QSTASH_SERVER_URL}/v2/events` },
+    });
   });
 });

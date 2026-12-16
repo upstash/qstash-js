@@ -6,7 +6,16 @@ import { Chat } from "./llm/chat";
 import { Messages } from "./messages";
 import { Queue } from "./queue";
 import { Schedules } from "./schedules";
-import type { BodyInit, Log, FlowControl, GetLogsPayload, HeadersInit, HTTPMethods } from "./types";
+import type {
+  BodyInit,
+  Log,
+  FlowControl,
+  GetLogsPayload,
+  GetMessageLogsPayload,
+  HeadersInit,
+  HTTPMethods,
+  MessageLog,
+} from "./types";
 import type { LogsListRequest } from "./filter-types";
 import { UrlGroups } from "./url-groups";
 import {
@@ -440,6 +449,67 @@ export type GetLogsResponse = {
 export type GetEventsResponse = GetLogsResponse;
 
 /**
+ * Same filters and pagination as `LogsRequest`, but `count` is the number of messages.
+ */
+export type MessageLogsRequest = LogsRequest;
+
+export type GetMessageLogsResponse = {
+  cursor?: string;
+  messages: MessageLog[];
+};
+
+/**
+ * `client.logs`: call it to list logs one by one, or call `client.logs.messages()`
+ * to list them grouped by message.
+ */
+export type LogsApi = {
+  /**
+   * Retrieve your logs.
+   *
+   * The logs endpoint is paginated and returns only 100 logs at a time.
+   * If you want to receive more logs, you can use the cursor to paginate.
+   *
+   * The cursor is a unix timestamp with millisecond precision
+   *
+   * @example
+   * ```ts
+   * let cursor = Date.now()
+   * const logs: Log[] = []
+   * while (cursor > 0) {
+   *   const res = await qstash.logs({ cursor })
+   *   logs.push(...res.logs)
+   *   cursor = res.cursor ?? 0
+   * }
+   * ```
+   *
+   * @see node_modules/@upstash/qstash/docs/examples/logs.mdx
+   */
+  (request?: LogsRequest): Promise<GetLogsResponse>;
+  /**
+   * Retrieve your logs grouped by message.
+   *
+   * Each message carries its metadata (url, headers, body, labels, ...) once,
+   * its `state`, and a `logs` list with only the per-event fields
+   * (time, state, error, response, ...).
+   *
+   * Takes the same filters and cursor as `client.logs()`; `count` limits the
+   * number of messages.
+   *
+   * @example
+   * ```ts
+   * const { messages, cursor } = await qstash.logs.messages({
+   *   filter: { queueName: "my-queue", state: "FAILED" },
+   *   count: 10,
+   * });
+   * for (const message of messages) {
+   *   console.log(message.messageId, message.state, message.logs.length);
+   * }
+   * ```
+   */
+  messages: (request?: MessageLogsRequest) => Promise<GetMessageLogsResponse>;
+};
+
+/**
  * @see node_modules/@upstash/qstash/docs/examples/queues.mdx
  */
 export type QueueRequest = {
@@ -764,41 +834,36 @@ export class Client {
   }
 
   /**
-   * Retrieve your logs.
+   * Retrieve your logs, or call `client.logs.messages()` to retrieve them grouped by message.
    *
-   * The logs endpoint is paginated and returns only 100 logs at a time.
-   * If you want to receive more logs, you can use the cursor to paginate.
-   *
-   * The cursor is a unix timestamp with millisecond precision
-   *
-   * @example
-   * ```ts
-   * let cursor = Date.now()
-   * const logs: Log[] = []
-   * while (cursor > 0) {
-   *   const res = await qstash.logs({ cursor })
-   *   logs.push(...res.logs)
-   *   cursor = res.cursor ?? 0
-   * }
-   * ```
-   *
+   * @see LogsApi
    * @see node_modules/@upstash/qstash/docs/examples/logs.mdx
    */
-  public async logs(request: LogsRequest = {}): Promise<GetLogsResponse> {
-    const query = {
-      count: request.count,
-      ...("messageIds" in request
-        ? { messageIds: request.messageIds }
-        : { ...renameUrlGroup(request.filter ?? {}), cursor: request.cursor }),
-    };
+  public readonly logs: LogsApi = Object.assign(this.listLogs.bind(this), {
+    messages: this.listMessageLogs.bind(this),
+  });
 
+  private async listLogs(request: LogsRequest = {}): Promise<GetLogsResponse> {
     const responsePayload = await this.http.request<GetLogsPayload>({
       path: ["v2", "events"],
       method: "GET",
-      query,
+      query: logsQuery(request),
     });
     const logs = responsePayload.events.map((event) => ({ ...event, urlGroup: event.topicName }));
     return { cursor: responsePayload.cursor, logs, events: logs };
+  }
+
+  private async listMessageLogs(request: MessageLogsRequest = {}): Promise<GetMessageLogsResponse> {
+    const responsePayload = await this.http.request<GetMessageLogsPayload>({
+      path: ["v2", "logs", "messages"],
+      method: "GET",
+      query: logsQuery(request),
+    });
+    const messages = responsePayload.messages.map((message) => ({
+      ...message,
+      urlGroup: message.topicName,
+    }));
+    return { cursor: responsePayload.cursor, messages };
   }
 
   /**
@@ -845,3 +910,12 @@ export type PublishResponse<TRequest> = TRequest extends { url: string }
   : TRequest extends { urlGroup: string }
     ? PublishToUrlGroupsResponse
     : PublishToApiResponse;
+
+function logsQuery(request: LogsRequest) {
+  return {
+    count: request.count,
+    ...("messageIds" in request
+      ? { messageIds: request.messageIds }
+      : { ...renameUrlGroup(request.filter ?? {}), cursor: request.cursor }),
+  };
+}
