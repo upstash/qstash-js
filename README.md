@@ -43,9 +43,16 @@ npm install @upstash/qstash
 
 ### Get your authorization token
 
-> **Using an AI agent?** Give it this prompt: "Read https://upstash.com/get-started.md and set up Upstash, then add my QStash token and signing keys to my .env". This connects the [Upstash MCP server](https://upstash.com/docs/agent-resources/mcp) and installs the Upstash skills. To do it by hand, follow the steps below.
+If you are using an AI agent, give it this prompt:
 
-Go to the [Upstash Console](https://console.upstash.com/qstash) and copy the `QSTASH_TOKEN`. See [Get your QStash Token](https://upstash.com/docs/qstash/overall/getstarted#get-your-qstash-token) in the docs for the steps.
+```
+Read https://upstash.com/get-started.md and set up Upstash,
+then add my QStash token and signing keys to my .env
+```
+
+This connects the [Upstash MCP server](https://upstash.com/docs/agent-resources/mcp) and installs the Upstash skills.
+
+To do it by hand instead, go to the [Upstash Console](https://console.upstash.com/qstash) and copy the `QSTASH_TOKEN`. See [Get your QStash Token](https://upstash.com/docs/qstash/overall/getstarted#get-your-qstash-token) in the docs for the steps.
 
 ## Basic Usage:
 
