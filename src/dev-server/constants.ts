@@ -32,7 +32,6 @@ import type * as NodeHttps from "node:https";
 import type * as NodeFs from "node:fs";
 import type * as NodeChildProcess from "node:child_process";
 import type * as NodeOs from "node:os";
-import type * as NodeModule from "node:module";
 
 // Dynamic imports use a helper to prevent edge bundlers from statically resolving them.
 const _n = (m: string) => `node:${m}`;
@@ -44,5 +43,3 @@ export const importFs = (): Promise<typeof NodeFs> => import(/* webpackIgnore: t
 export const importChildProcess = (): Promise<typeof NodeChildProcess> =>
   import(/* webpackIgnore: true */ _n("child_process"));
 export const importOs = (): Promise<typeof NodeOs> => import(/* webpackIgnore: true */ _n("os"));
-export const importModule = (): Promise<typeof NodeModule> =>
-  import(/* webpackIgnore: true */ _n("module"));

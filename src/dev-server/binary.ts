@@ -6,7 +6,6 @@ import {
   DEV_PREFIX,
   importFs,
   importChildProcess,
-  importModule,
   importOs,
 } from "./constants";
 import { nativeGet } from "./http";
@@ -15,9 +14,10 @@ const LATEST_CHECK_INTERVAL_MS = 86_400_000;
 const UNUSED_VERSION_TTL_MS = 2_592_000_000;
 const LEFTOVER_TTL_MS = 3_600_000;
 const BAD_ARCHIVE_TTL_MS = 600_000;
-const LOCK_STALE_MS = 30_000;
-const LOCK_HEARTBEAT_MS = 5000;
+const LOCK_STALE_MS = 10_000;
+const LOCK_HEARTBEAT_MS = 2000;
 const LOCK_POLL_MS = 200;
+const LOCK_MAX_WAIT_MS = 120_000;
 const LIST_TIMEOUT_MS = 10_000;
 const DOWNLOAD_IDLE_TIMEOUT_MS = 30_000;
 const PROBE_TIMEOUT_MS = 10_000;
@@ -186,17 +186,15 @@ const runsAsQstash = async (path: string): Promise<boolean> => {
 };
 
 const findCliPackageDirectory = async (): Promise<string | undefined> => {
-  const workingDirectory = _process().cwd?.();
-  if (!workingDirectory) return undefined;
-  try {
-    const { createRequire } = await importModule();
-    const manifestPath = createRequire(`${workingDirectory}/package.json`).resolve(
-      "@upstash/qstash-cli/package.json"
-    );
-    return manifestPath.slice(0, -"/package.json".length);
-  } catch {
-    return undefined;
+  const fs = await importFs();
+  let directory = _process().cwd?.();
+  // Not require.resolve: without a node_modules directory, Bun would install the CLI from npm.
+  while (directory) {
+    const candidate = `${directory}/node_modules/@upstash/qstash-cli`;
+    if (fs.existsSync(`${candidate}/package.json`)) return candidate;
+    directory = directory.replace(/[/\\]?[^/\\]*$/, "");
   }
+  return undefined;
 };
 
 const findCacheRoot = async (env: Env): Promise<string> => {
@@ -364,6 +362,7 @@ const withLock = async (
 ): Promise<void> => {
   const fs = await importFs();
   const token = `${_process().pid ?? 0}-${Date.now()}-${Math.random()}`;
+  const waitUntil = Date.now() + LOCK_MAX_WAIT_MS;
   let announced = false;
   for (;;) {
     try {
@@ -380,6 +379,7 @@ const withLock = async (
       await fs.promises.rm(lockPath, { force: true });
       continue;
     }
+    if (Date.now() > waitUntil) return run();
     if (!announced) {
       console.log(`${DEV_PREFIX} Waiting for another process to download v${version}...`);
       announced = true;
@@ -391,9 +391,9 @@ const withLock = async (
     const now = new Date();
     fs.promises.utimes(lockPath, now, now).catch(ignoreError);
   }, LOCK_HEARTBEAT_MS);
-  heartbeat.unref();
 
   try {
+    (heartbeat as { unref?: () => void }).unref?.();
     await run();
   } finally {
     clearInterval(heartbeat);
@@ -496,7 +496,7 @@ const placeVersion = async (
       if (!RETRYABLE_RENAME_CODES.has(code) || attempt >= RENAME_ATTEMPTS) throw error;
       // Without a usable binary the directory is a broken leftover (or Windows still holds it).
       await fs.promises.rename(versionDirectory, `${temporaryDirectory}-broken`).catch(ignoreError);
-      await sleep(RENAME_RETRY_MS);
+      await sleep(RENAME_RETRY_MS * attempt);
     }
   }
 };

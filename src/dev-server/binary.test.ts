@@ -1,5 +1,6 @@
 import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from "bun:test";
 import { ensureBinary } from "./binary";
+import { nativeGet } from "./http";
 import { execFile, execFileSync } from "node:child_process";
 import {
   chmodSync,
@@ -23,6 +24,7 @@ const TWO_DAYS_MS = 172_800_000;
 const THIRTY_ONE_DAYS_S = 2_678_400;
 const STALE_LOCK_AGE_S = 60;
 const DOWNLOAD_DELAY_MS = 300;
+const STALL_TIMEOUT_MS = 200;
 const CHILD_PROCESSES = 4;
 const CHILD_TEST_TIMEOUT_MS = 30_000;
 const PLATFORM_DIRECTORY = `${process.platform}-${process.arch}`;
@@ -188,6 +190,28 @@ afterEach(() => {
     }
   }
   process.chdir(savedWorkingDirectory);
+});
+
+describe("nativeGet", () => {
+  test("times out when the body stalls", async () => {
+    const stalling = http.createServer((_request, response) => {
+      response.writeHead(HTTP_OK);
+      response.write("partial");
+    });
+    await new Promise<void>((resolve) => {
+      stalling.listen(0, "127.0.0.1", resolve);
+    });
+    const { port } = stalling.address() as { port: number };
+    try {
+      const error = await rejection(
+        nativeGet(`http://127.0.0.1:${port}/`, undefined, STALL_TIMEOUT_MS)
+      );
+      expect(error.message).toBe("Request timed out");
+    } finally {
+      stalling.closeAllConnections();
+      stalling.close();
+    }
+  });
 });
 
 describe("ensureBinary", () => {
@@ -395,6 +419,11 @@ describe("ensureBinary", () => {
     expect(await ensureBinary(urls)).toEndWith("/1.10.0/qstash");
 
     makeExecutable(join(cliPackage, "bin", "qstash"));
+    expect(await ensureBinary(urls)).toEndWith("/node_modules/@upstash/qstash-cli/bin/qstash");
+
+    const workspace = join(project, "apps", "web");
+    mkdirSync(workspace, { recursive: true });
+    process.chdir(workspace);
     expect(await ensureBinary(urls)).toEndWith("/node_modules/@upstash/qstash-cli/bin/qstash");
   });
 

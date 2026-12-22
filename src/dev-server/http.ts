@@ -23,10 +23,31 @@ export const nativeGet = async (
   const httpModule = parsedUrl.protocol === "https:" ? await importHttps() : await importHttp();
 
   return new Promise((resolve, reject) => {
+    // Not request.setTimeout: Bun does not apply it once the headers have arrived.
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const restartIdleTimer = () => {
+      clearTimeout(idleTimer);
+      if (!timeoutMs) return;
+      idleTimer = setTimeout(() => {
+        const error = new Error("Request timed out");
+        reject(error);
+        request.destroy(error);
+      }, timeoutMs);
+    };
+    const fail = (error: Error) => {
+      clearTimeout(idleTimer);
+      reject(error);
+    };
+
     const request = httpModule.get(url, { headers }, (response) => {
       const chunks: Uint8Array[] = [];
-      response.on("data", (chunk: Buffer) => chunks.push(chunk));
+      restartIdleTimer();
+      response.on("data", (chunk: Buffer) => {
+        chunks.push(chunk);
+        restartIdleTimer();
+      });
       response.on("end", () => {
+        clearTimeout(idleTimer);
         const statusCode = response.statusCode ?? 0;
         resolve({
           ok: statusCode >= HTTP_OK && statusCode < HTTP_MULTI_CHOICE,
@@ -34,15 +55,10 @@ export const nativeGet = async (
           body: Buffer.concat(chunks),
         });
       });
-      response.on("error", reject);
+      response.on("error", fail);
     });
 
-    if (timeoutMs) {
-      request.setTimeout(timeoutMs, () => {
-        request.destroy(new Error("Request timed out"));
-      });
-    }
-
-    request.on("error", reject);
+    restartIdleTimer();
+    request.on("error", fail);
   });
 };

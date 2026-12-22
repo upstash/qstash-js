@@ -161,7 +161,9 @@ The SDK runs the first of these it finds:
 
 1. the file `QSTASH_DEV_BINARY` points to
 2. the binary of an installed `@upstash/qstash-cli`, then a `qstash` on `PATH`
-3. a download, cached per version in `~/.cache/upstash/qstash-server` (Linux, or `$XDG_CACHE_HOME`), `~/Library/Caches/upstash/qstash-server` (macOS) or `%LOCALAPPDATA%\upstash\qstash-server` (Windows). `QSTASH_DEV_CACHE_DIR` overrides the directory.
+3. a download, cached per version in `~/.cache/upstash/qstash-server` (Linux, or `$XDG_CACHE_HOME`), `~/Library/Caches/upstash/qstash-server` (macOS) or `%LOCALAPPDATA%\upstash\qstash-server` (Windows). `QSTASH_DEV_CACHE_DIR` (an absolute path) overrides the directory.
+
+A binary found in step 2 is used whatever its version and is never updated by the SDK: upgrade `@upstash/qstash-cli` to get a newer dev server. On Windows only a CLI installed in the project is found, not a global one.
 
 It looks for a newer dev server at most once a day, and not at all when `CI` is set and a version is already cached. `QSTASH_DEV_VERSION=2.44.2` pins a version and skips step 2.
 
@@ -176,7 +178,7 @@ env:
 steps:
   - uses: actions/cache@v4
     with:
-      path: ~/.cache/upstash/qstash-server
+      path: ~/.cache/upstash/qstash-server # Linux runners; see above for macOS and Windows
       key: qstash-dev-server-${{ runner.os }}-${{ runner.arch }}-${{ env.QSTASH_DEV_VERSION }}
 ```
 
