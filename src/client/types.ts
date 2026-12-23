@@ -72,7 +72,7 @@ export type GetLogsPayload = {
 export type GetEventsPayload = GetLogsPayload;
 
 /**
- * One event in the life of a message, as returned by `client.logs.messages()`.
+ * One event in the life of a message, as returned by `client.logs({ groupBy: "messageId" })`.
  *
  * Holds only what changes from event to event; the message itself is on `MessageLog`.
  */
@@ -92,7 +92,7 @@ export type MessageLogEntry = {
 };
 
 /**
- * A message and its logs, as returned by `client.logs.messages()`.
+ * A message and its logs, as returned by `client.logs({ groupBy: "messageId" })`.
  */
 export type MessageLog = {
   messageId: string;
