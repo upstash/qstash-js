@@ -1,3 +1,5 @@
+// bun-types declares the `rejects` matchers as returning void, but they return a promise
+/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression */
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { beforeEach, describe, expect, test } from "bun:test";
 import { Client } from "../client";
@@ -11,7 +13,7 @@ describe("Test QStash chat with third party LLMs", () => {
     return new Promise((r) => setTimeout(r, 1000));
   });
 
-  test("should not be able to without callback", () => {
+  test("should not be able to without callback", async () => {
     //@ts-expect-error We intentionally omit the callback to ensure the function fails as expected
     const resultPromise = client.publishJSON({
       api: {
@@ -32,7 +34,7 @@ describe("Test QStash chat with third party LLMs", () => {
       },
     });
 
-    expect(resultPromise).rejects.toThrow("Callback cannot be undefined when using LLM");
+    await expect(resultPromise).rejects.toThrow("Callback cannot be undefined when using LLM");
   });
 
   test("should batch with llm api", async () => {
