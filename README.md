@@ -1,6 +1,7 @@
 # Upstash QStash SDK
 
 ![npm (scoped)](https://img.shields.io/npm/v/@upstash/qstash)
+[![skills.sh](https://skills.sh/b/upstash/skills)](https://skills.sh/upstash/skills/upstash-qstash-js)
 
 > [!NOTE]  
 > **This project is in GA Stage.**
@@ -42,7 +43,16 @@ npm install @upstash/qstash
 
 ### Get your authorization token
 
-Go to [Upstash Console](https://console.upstash.com/qstash) and copy the QSTASH_TOKEN.
+If you are using an AI agent, give it this prompt:
+
+```
+Read https://upstash.com/get-started.md and set up Upstash,
+then add my QStash token and signing keys to my .env
+```
+
+This connects the [Upstash MCP server](https://upstash.com/docs/agent-resources/mcp) and installs the Upstash skills.
+
+To do it by hand instead, go to the [Upstash Console](https://console.upstash.com/qstash) and copy the `QSTASH_TOKEN`. See [Get your QStash Token](https://upstash.com/docs/qstash/overall/getstarted#get-your-qstash-token) in the docs for the steps.
 
 ## Basic Usage:
 
@@ -163,6 +173,16 @@ The npm package includes documentation in `node_modules/@upstash/qstash/docs/`
 and TypeScript source in `node_modules/@upstash/qstash/src/` for offline reference
 and coding agents. Start with `docs/overview.mdx`; the SDK entrypoint is
 in `src/src/index.ts` and platform adapters are in `src/platforms/`.
+
+## Agent Skills
+
+The [Upstash skills](https://skills.sh/upstash/skills) teach coding agents how to use this SDK and other Upstash products. Install them with:
+
+```bash
+npx skills add upstash/skills
+```
+
+See the [docs](https://upstash.com/docs/agent-resources/skills) for other ways to install them.
 
 ## Telemetry
 

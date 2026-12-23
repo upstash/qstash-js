@@ -1,3 +1,5 @@
+// bun-types declares the `rejects` matchers as returning void, but they return a promise
+/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression */
 import { describe, test, expect, afterEach, spyOn } from "bun:test";
 import { spawnServer } from "./process";
 import { writeFileSync, chmodSync, mkdtempSync, rmSync } from "node:fs";
@@ -26,19 +28,19 @@ describe("spawnServer", () => {
     }
   });
 
-  test("rejects when process exits with code 0 before readiness", () => {
+  test("rejects when process exits with code 0 before readiness", async () => {
     const bin = createFakeBinary("exit 0");
-    expect(spawnServer(bin, "9999")).rejects.toThrow("exited unexpectedly");
+    await expect(spawnServer(bin, "9999")).rejects.toThrow("exited unexpectedly");
   });
 
-  test("rejects when process is killed by signal before readiness", () => {
+  test("rejects when process is killed by signal before readiness", async () => {
     const bin = createFakeBinary("kill -TERM $$");
-    expect(spawnServer(bin, "9999")).rejects.toThrow("exited unexpectedly");
+    await expect(spawnServer(bin, "9999")).rejects.toThrow("exited unexpectedly");
   });
 
-  test("rejects when process exits with non-zero code", () => {
+  test("rejects when process exits with non-zero code", async () => {
     const bin = createFakeBinary("echo 'something broke' >&2; exit 1");
-    expect(spawnServer(bin, "9999")).rejects.toThrow("exited unexpectedly");
+    await expect(spawnServer(bin, "9999")).rejects.toThrow("exited unexpectedly");
   });
 
   test("resolves when process prints readiness line", async () => {

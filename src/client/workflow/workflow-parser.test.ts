@@ -1,3 +1,5 @@
+// bun-types declares the `rejects` matchers as returning void, but they return a promise
+/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression */
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 import { describe, expect, test } from "bun:test";
 import { getPayload, handleFailure, parseRequest, validateRequest } from "./workflow-parser";
@@ -113,7 +115,7 @@ describe("Workflow Parser", () => {
 
       const requestPayload = (await getPayload(request)) ?? "";
       const throws = parseRequest(requestPayload, false);
-      expect(throws).rejects.toThrow(
+      await expect(throws).rejects.toThrow(
         new QStashWorkflowError("Only first call can have an empty body")
       );
     });
