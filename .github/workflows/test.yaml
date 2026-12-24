@@ -1,4 +1,4 @@
-name: CI
+name: Tests
 
 on:
   pull_request:
@@ -18,7 +18,6 @@ env:
   QSTASH_NEXT_SIGNING_KEY: ${{ secrets.QSTASH_NEXT_SIGNING_KEY }}
   OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
   OPENAI_ORGANIZATION: ${{ secrets.OPENAI_ORGANIZATION }}
-
 jobs:
   local-tests:
     # Fork PRs have no secrets and cannot publish the ci version.
