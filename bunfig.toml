@@ -1,0 +1,3 @@
+[test]
+# Tests of the deprecated workflow code. It is maintained in @upstash/workflow now.
+pathIgnorePatterns = ["src/client/workflow/**"]
