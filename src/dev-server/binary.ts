@@ -174,14 +174,19 @@ const findLocalBinary = async (env: Env): Promise<string | undefined> => {
 const runsAsQstash = async (path: string): Promise<boolean> => {
   const childProcess = await importChildProcess();
   return new Promise((resolve) => {
-    childProcess.execFile(
-      path,
-      ["--help"],
-      { timeout: PROBE_TIMEOUT_MS },
-      (error, stdout, stderr) => {
-        resolve(!error && `${stdout}${stderr}`.toLowerCase().includes("qstash"));
-      }
-    );
+    try {
+      childProcess.execFile(
+        path,
+        ["--help"],
+        { timeout: PROBE_TIMEOUT_MS },
+        (error, stdout, stderr) => {
+          resolve(!error && `${stdout}${stderr}`.toLowerCase().includes("qstash"));
+        }
+      );
+    } catch {
+      // A binary for another platform throws ENOEXEC here instead of reaching the callback.
+      resolve(false);
+    }
   });
 };
 

@@ -407,6 +407,15 @@ describe("ensureBinary", () => {
     expect(await ensureBinary(urls)).toEndWith(`/${PLATFORM_DIRECTORY}/1.10.0/qstash`);
   });
 
+  test("skips a qstash on PATH built for another platform", async () => {
+    const foreignDirectory = join(workDirectory, "path-foreign");
+    mkdirSync(foreignDirectory, { recursive: true });
+    makeExecutable(join(foreignDirectory, "qstash"), "\u007FELF not for this machine");
+    process.env.PATH = `${foreignDirectory}:${SYSTEM_PATH}`;
+
+    expect(await ensureBinary(urls)).toEndWith(`/${PLATFORM_DIRECTORY}/1.10.0/qstash`);
+  });
+
   test("uses the binary of an installed @upstash/qstash-cli", async () => {
     const project = join(workDirectory, "project");
     const cliPackage = join(project, "node_modules", "@upstash", "qstash-cli");
