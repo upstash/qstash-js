@@ -24,6 +24,8 @@ const PROBE_TIMEOUT_MS = 10_000;
 const RENAME_ATTEMPTS = 5;
 const RENAME_RETRY_MS = 200;
 const EXECUTABLE_PERMISSION = 0o755;
+// Older dev servers generate new signing keys on every start instead of using DEV_CREDENTIALS.
+const MIN_LOCAL_VERSION = "2.21.0";
 const STABLE_VERSION = /^\d+\.\d+\.\d+$/;
 const PINNABLE_VERSION = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const RETRYABLE_RENAME_CODES = new Set(["ENOTEMPTY", "EEXIST", "EPERM", "EBUSY", "EACCES"]);
@@ -87,7 +89,12 @@ export const ensureBinary = async (urls: ArtifactUrls = DEFAULT_URLS): Promise<s
 
   const installedVersions = await listInstalledVersions(versionsRoot);
   const newestInstalled = installedVersions.at(-1);
-  if (ci && newestInstalled) return install(newestInstalled);
+  if (ci && newestInstalled) {
+    console.log(
+      `${DEV_PREFIX} Using cached v${newestInstalled}. CI does not check for newer versions, set QSTASH_DEV_VERSION to choose one.`
+    );
+    return install(newestInstalled);
+  }
 
   const latestCheck = await readLatestCheck(cacheRoot);
   const checkAge = latestCheck ? Date.now() - latestCheck.checkedAt : -1;
@@ -165,24 +172,20 @@ const findLocalBinary = async (env: Env): Promise<string | undefined> => {
 
   for (const directory of directories) {
     const candidate = `${directory}/${binaryName}`;
-    if ((await isUsableBinary(candidate)) && (await runsAsQstash(candidate))) return candidate;
+    if ((await isUsableBinary(candidate)) && (await isSupportedQstash(candidate))) return candidate;
   }
   return undefined;
 };
 
-// A pnpm shim of a CLI whose postinstall never ran looks executable but can't start a server.
-const runsAsQstash = async (path: string): Promise<boolean> => {
+// Also rejects a pnpm shim of a CLI whose postinstall never ran, and builds too old to have a `version` command.
+const isSupportedQstash = async (path: string): Promise<boolean> => {
   const childProcess = await importChildProcess();
   return new Promise((resolve) => {
     try {
-      childProcess.execFile(
-        path,
-        ["--help"],
-        { timeout: PROBE_TIMEOUT_MS },
-        (error, stdout, stderr) => {
-          resolve(!error && `${stdout}${stderr}`.toLowerCase().includes("qstash"));
-        }
-      );
+      childProcess.execFile(path, ["version"], { timeout: PROBE_TIMEOUT_MS }, (error, stdout) => {
+        const version = /^v?(\d+\.\d+\.\d+)/.exec(stdout.trim())?.[1];
+        resolve(!error && version !== undefined && compareSemver(version, MIN_LOCAL_VERSION) >= 0);
+      });
     } catch {
       // A binary for another platform throws ENOEXEC here instead of reaching the callback.
       resolve(false);

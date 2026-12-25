@@ -30,7 +30,8 @@ const CHILD_TEST_TIMEOUT_MS = 30_000;
 const PLATFORM_DIRECTORY = `${process.platform}-${process.arch}`;
 const EXECUTABLE = 0o755;
 const SYSTEM_PATH = "/usr/bin:/bin";
-const FAKE_BINARY = '#!/bin/sh\necho "fake qstash $@"\n';
+const FAKE_BINARY =
+  '#!/bin/sh\nif [ "$1" = version ]; then echo 2.44.2; else echo "fake qstash $@"; fi\n';
 const CORRUPT_VERSION = "9.9.9";
 const UNINSTALLABLE_VERSION = "1.13.0";
 const MS_PER_SECOND = 1000;
@@ -406,6 +407,17 @@ describe("ensureBinary", () => {
 
     expect(await ensureBinary(urls)).toEndWith(`/${PLATFORM_DIRECTORY}/1.10.0/qstash`);
   });
+
+  test.each(["echo 2.20.10", "echo 'Usage: qstash-cli [command]'"])(
+    "skips a qstash on PATH that is too old: %s",
+    async (command) => {
+      const oldDirectory = mkdtempSync(join(workDirectory, "path-old-"));
+      makeExecutable(join(oldDirectory, "qstash"), `#!/bin/sh\n${command}\n`);
+      process.env.PATH = `${oldDirectory}:${SYSTEM_PATH}`;
+
+      expect(await ensureBinary(urls)).toEndWith(`/${PLATFORM_DIRECTORY}/1.10.0/qstash`);
+    }
+  );
 
   test("skips a qstash on PATH built for another platform", async () => {
     const foreignDirectory = join(workDirectory, "path-foreign");
