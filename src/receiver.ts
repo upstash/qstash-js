@@ -169,6 +169,7 @@ export class Receiver {
         nextSigningKey: this.nextSigningKey,
       },
       devMode: this.devMode,
+      allowBundledDefaults: true,
     });
 
     if (!signingKeys) {
