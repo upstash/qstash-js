@@ -149,9 +149,11 @@ const result = await client.publishJSON({
 
 Set `QSTASH_DEV=true` in your environment variables, and the SDK will download and connect to a local QStash dev server automatically. No tokens or signing keys required: the SDK injects deterministic dev credentials.
 
-```bash .env
+```bash .env.local
 QSTASH_DEV=true
 ```
+
+Put it in `.env.local` or `.env.development` rather than `.env`: test runners and CI load `.env` too, and every fresh CI machine then downloads the ~20 MB dev server again.
 
 Alternatively, pass `devMode: true` to explicitly enable dev mode:
 
@@ -162,6 +164,39 @@ const client = new Client({ devMode: true });
 ```
 
 The same flag works on the receiving side: pass `devMode: true` to `Receiver` or `verifySignature*` to verify signatures with the dev server's keys. Dev mode is automatically a no-op when `NODE_ENV=production` and in browser/edge runtimes.
+
+### Dev server binary
+
+The SDK runs the first of these it finds:
+
+1. the file `QSTASH_DEV_BINARY` points to
+2. the binary of an installed `@upstash/qstash-cli`, then a `qstash` on `PATH`
+3. a download, cached per version in `~/.cache/upstash/qstash-server` (Linux, or `$XDG_CACHE_HOME`), `~/Library/Caches/upstash/qstash-server` (macOS) or `%LOCALAPPDATA%\upstash\qstash-server` (Windows). `QSTASH_DEV_CACHE_DIR` (an absolute path) overrides the directory.
+
+A binary found in step 2 is never updated by the SDK, and is skipped if it is too old to have a `qstash version` command: upgrade `@upstash/qstash-cli` to get a newer dev server. On Windows only a CLI installed in the project is found, not a global one.
+
+It looks for a newer dev server at most once a day, and not at all when `CI` is set and a version is already cached. `QSTASH_DEV_VERSION=2.44.2` pins a version and skips step 2.
+
+### CI
+
+Keep the dev server between runs, for example on GitHub Actions:
+
+```yaml
+env:
+  QSTASH_DEV_VERSION: 2.44.2
+
+steps:
+  - uses: actions/cache@v4
+    with:
+      path: ~/.cache/upstash/qstash-server # Linux runners; see above for macOS and Windows
+      key: qstash-dev-server-${{ runner.os }}-${{ runner.arch }}-${{ env.QSTASH_DEV_VERSION }}
+```
+
+Or start the dev server from its Docker image before the tests; the SDK reuses a server already listening on `QSTASH_DEV_PORT` (default `8080`):
+
+```bash
+docker run -d -p 8080:8080 public.ecr.aws/upstash/qstash:latest qstash dev
+```
 
 See [Local Development](https://docs.upstash.com/qstash/howto/local-development) for the full walkthrough, including the `registerQStashDev()` helper for Next.js edge routes.
 
