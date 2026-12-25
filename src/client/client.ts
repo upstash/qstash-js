@@ -6,7 +6,16 @@ import { Chat } from "./llm/chat";
 import { Messages } from "./messages";
 import { Queue } from "./queue";
 import { Schedules } from "./schedules";
-import type { BodyInit, Log, FlowControl, GetLogsPayload, HeadersInit, HTTPMethods } from "./types";
+import type {
+  BodyInit,
+  Log,
+  FlowControl,
+  GetLogsPayload,
+  GetMessageLogsPayload,
+  HeadersInit,
+  HTTPMethods,
+  MessageLog,
+} from "./types";
 import type { LogsListRequest } from "./filter-types";
 import { UrlGroups } from "./url-groups";
 import {
@@ -412,6 +421,19 @@ export type PublishJsonRequest = Omit<PublishRequest, "body"> & {
 export type LogsRequest = {
   /** Max 1000. Defaults to 10 when `groupBy` is used. */
   count?: number;
+  /** Set to `"messageId"` to get one item per message, see `MessageLogsRequest`. */
+  groupBy?: undefined;
+} & LogsListRequest;
+
+/**
+ * Same filters and pagination as `LogsRequest`, but returns the logs grouped by message.
+ *
+ * @see node_modules/@upstash/qstash/docs/examples/logs.mdx
+ */
+export type MessageLogsRequest = {
+  groupBy: "messageId";
+  /** Maximum number of messages to return. */
+  count?: number;
 } & LogsListRequest;
 
 /**
@@ -438,6 +460,11 @@ export type GetLogsResponse = {
  * @deprecated
  */
 export type GetEventsResponse = GetLogsResponse;
+
+export type GetMessageLogsResponse = {
+  cursor?: string;
+  messages: MessageLog[];
+};
 
 /**
  * @see node_modules/@upstash/qstash/docs/examples/queues.mdx
@@ -764,6 +791,23 @@ export class Client {
   }
 
   /**
+   * Retrieve your logs grouped by message.
+   *
+   * Each message has its metadata (url, headers, body, labels, ...) once, its
+   * current `state`, and a `logs` list with only the per-event fields.
+   *
+   * @example
+   * ```ts
+   * const { messages, cursor } = await qstash.logs({
+   *   groupBy: "messageId",
+   *   filter: { state: "FAILED" },
+   * })
+   * ```
+   *
+   * @see node_modules/@upstash/qstash/docs/examples/logs.mdx
+   */
+  public async logs(request: MessageLogsRequest): Promise<GetMessageLogsResponse>;
+  /**
    * Retrieve your logs.
    *
    * The logs endpoint is paginated and returns only 100 logs at a time.
@@ -784,13 +828,28 @@ export class Client {
    *
    * @see node_modules/@upstash/qstash/docs/examples/logs.mdx
    */
-  public async logs(request: LogsRequest = {}): Promise<GetLogsResponse> {
+  public async logs(request?: LogsRequest): Promise<GetLogsResponse>;
+  public async logs(
+    request: LogsRequest | MessageLogsRequest = {}
+  ): Promise<GetLogsResponse | GetMessageLogsResponse> {
     const query = {
       count: request.count,
       ...("messageIds" in request
         ? { messageIds: request.messageIds }
         : { ...renameUrlGroup(request.filter ?? {}), cursor: request.cursor }),
     };
+
+    if (request.groupBy === "messageId") {
+      const { cursor, messages } = await this.http.request<GetMessageLogsPayload>({
+        path: ["v2", "logs", "messages"],
+        method: "GET",
+        query,
+      });
+      return {
+        cursor,
+        messages: messages.map((message) => ({ ...message, urlGroup: message.topicName })),
+      };
+    }
 
     const responsePayload = await this.http.request<GetLogsPayload>({
       path: ["v2", "events"],

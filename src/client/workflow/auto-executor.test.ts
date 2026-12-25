@@ -1,3 +1,5 @@
+// bun-types declares the `rejects` matchers as returning void, but they return a promise
+/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression */
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 import { describe, expect, spyOn, test } from "bun:test";
 import { WorkflowContext } from "./context";
@@ -102,11 +104,11 @@ describe("auto-executor", () => {
       const spyRunParallel = spyOn(context.executor, "runParallel");
 
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           const throws = context.run("attemptCharge", () => {
             return { input: context.requestPayload, success: false };
           });
-          expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
         },
         responseFields: {
           status: 200,
@@ -183,13 +185,13 @@ describe("auto-executor", () => {
       const spyRunParallel = spyOn(context.executor, "runParallel");
 
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           expect(context.executor.getParallelCallState(2, 1)).toBe("first");
           const throws = Promise.all([
             context.sleep("sleep for some time", 123),
             context.sleepUntil("sleep until next day", 123_123),
           ]);
-          expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
         },
         responseFields: {
           status: 200,
@@ -250,13 +252,13 @@ describe("auto-executor", () => {
       const spyRunParallel = spyOn(context.executor, "runParallel");
 
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           expect(context.executor.getParallelCallState(2, 1)).toBe("partial");
           const throws = Promise.all([
             context.sleep("sleep for some time", 123),
             context.sleepUntil("sleep until next day", 123_123),
           ]);
-          expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
         },
         responseFields: {
           status: 200,
@@ -302,13 +304,13 @@ describe("auto-executor", () => {
       const spyRunParallel = spyOn(context.executor, "runParallel");
 
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           expect(context.executor.getParallelCallState(2, 1)).toBe("partial");
           const throws = Promise.all([
             context.sleep("sleep for some time", 123),
             context.sleepUntil("sleep until next day", 123_123),
           ]);
-          expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
         },
         responseFields: {
           status: 200,
@@ -354,13 +356,13 @@ describe("auto-executor", () => {
       const spyRunParallel = spyOn(context.executor, "runParallel");
 
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           expect(context.executor.getParallelCallState(2, 1)).toBe("discard");
           const throws = Promise.all([
             context.sleep("sleep for some time", 123),
             context.sleepUntil("sleep until next day", 123_123),
           ]);
-          expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
         },
         responseFields: {
           status: 200,
@@ -421,22 +423,22 @@ describe("auto-executor", () => {
 
   describe("should throw error when step name/type changes", () => {
     describe("single step", () => {
-      test("step name", () => {
+      test("step name", async () => {
         const context = getContext([initialStep, singleStep]);
 
         const throws = context.run("wrongName", () => {
           return true;
         });
-        expect(throws).rejects.toThrow(
+        await expect(throws).rejects.toThrow(
           new QStashWorkflowError(
             "Incompatible step name. Expected 'wrongName', got 'attemptCharge' from the request"
           )
         );
       });
-      test("step type", () => {
+      test("step type", async () => {
         const context = getContext([initialStep, singleStep]);
         const throws = context.sleep("attemptCharge", 10);
-        expect(throws).rejects.toThrow(
+        await expect(throws).rejects.toThrow(
           new QStashWorkflowError(
             "Incompatible step type. Expected 'SleepFor', got 'Run' from the request"
           )
@@ -445,7 +447,7 @@ describe("auto-executor", () => {
     });
 
     describe("paralel with ParallelCallState: partial", () => {
-      test("step name", () => {
+      test("step name", async () => {
         const context = getContext([initialStep, parallelSteps[0]]);
         expect(context.executor.getParallelCallState(2, 1)).toBe("partial");
 
@@ -453,13 +455,13 @@ describe("auto-executor", () => {
           context.sleep("wrongName", 10), // wrong step name
           context.sleepUntil("sleep until next day", 123_123),
         ]);
-        expect(throws).rejects.toThrow(
+        await expect(throws).rejects.toThrow(
           new QStashWorkflowError(
             "Incompatible step name. Expected 'wrongName', got 'sleep for some time' from the request"
           )
         );
       });
-      test("step type", () => {
+      test("step type", async () => {
         const context = getContext([initialStep, parallelSteps[0]]);
         expect(context.executor.getParallelCallState(2, 1)).toBe("partial");
 
@@ -467,7 +469,7 @@ describe("auto-executor", () => {
           context.sleepUntil("sleep for some time", 10), // wrong step type
           context.sleepUntil("sleep until next day", 123_123),
         ]);
-        expect(throws).rejects.toThrow(
+        await expect(throws).rejects.toThrow(
           new QStashWorkflowError(
             "Incompatible step type. Expected 'SleepUntil', got 'SleepFor' from the request"
           )
@@ -476,7 +478,7 @@ describe("auto-executor", () => {
     });
 
     describe("shouldn't throw incompatibility error when paralel with ParallelCallState: discard", () => {
-      test("step name", () => {
+      test("step name", async () => {
         const context = getContext([initialStep, ...parallelSteps.slice(0, 3)]);
         expect(context.executor.getParallelCallState(2, 1)).toBe("discard");
 
@@ -484,9 +486,9 @@ describe("auto-executor", () => {
           context.sleep("wrongName", 10), // wrong step name
           context.sleepUntil("sleep until next day", 123_123),
         ]);
-        expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+        await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
       });
-      test("step type", () => {
+      test("step type", async () => {
         const context = getContext([initialStep, ...parallelSteps.slice(0, 3)]);
         expect(context.executor.getParallelCallState(2, 1)).toBe("discard");
 
@@ -494,12 +496,12 @@ describe("auto-executor", () => {
           context.sleepUntil("sleep for some time", 10), // wrong step type
           context.sleepUntil("sleep until next day", 123_123),
         ]);
-        expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+        await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
       });
     });
 
     describe("paralel with ParallelCallState: last", () => {
-      test("step name", () => {
+      test("step name", async () => {
         const context = getContext([initialStep, ...parallelSteps]);
         expect(context.executor.getParallelCallState(2, 1)).toBe("last");
 
@@ -507,7 +509,7 @@ describe("auto-executor", () => {
           context.sleep("wrongName", 10), // wrong step name
           context.sleepUntil("sleep until next day", 123_123),
         ]);
-        expect(throws).rejects.toThrowError(
+        await expect(throws).rejects.toThrowError(
           new QStashWorkflowError(
             "Incompatible steps detected in parallel execution: Incompatible step name. Expected 'wrongName', got 'sleep for some time' from the request\n" +
               '  > Step Names from the request: ["sleep for some time","sleep until next day"]\n' +
@@ -517,7 +519,7 @@ describe("auto-executor", () => {
           )
         );
       });
-      test("step type", () => {
+      test("step type", async () => {
         const context = getContext([initialStep, ...parallelSteps]);
         expect(context.executor.getParallelCallState(2, 1)).toBe("last");
 
@@ -525,7 +527,7 @@ describe("auto-executor", () => {
           context.sleepUntil("sleep for some time", 10), // wrong step type
           context.sleepUntil("sleep until next day", 123_123),
         ]);
-        expect(throws).rejects.toThrowError(
+        await expect(throws).rejects.toThrowError(
           new QStashWorkflowError(
             "Incompatible steps detected in parallel execution: Incompatible step type. Expected 'SleepUntil', got 'SleepFor' from the request\n" +
               '  > Step Names from the request: ["sleep for some time","sleep until next day"]\n' +

@@ -2,6 +2,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { describe, expect, test } from "bun:test";
 import { Client } from "./client";
+import type { GetLogsResponse, GetMessageLogsResponse } from "./client";
+import type { MessageLog } from "./types";
 import { MOCK_QSTASH_SERVER_URL, mockQStashServer } from "./workflow/test-utils";
 import { eventually } from "./test-utils";
 
@@ -292,5 +294,133 @@ describe("events (deprecated)", () => {
 
     expect(result.events).toBeDefined();
     expect(Array.isArray(result.events)).toBe(true);
+  });
+});
+
+describe("logs grouped by message", () => {
+  const client = new Client({ token: process.env.QSTASH_TOKEN! });
+
+  test(
+    "should return the message once with its logs",
+    async () => {
+      const label = `logs-messages-${Date.now()}`;
+      const { messageId } = await client.publish({
+        url: "https://example.com",
+        body: "logs-messages-test",
+        label,
+      });
+
+      await eventually(
+        async () => {
+          const result = await client.logs({ groupBy: "messageId", filter: { label } });
+          expect(result.messages.length).toBe(1);
+          const message = result.messages[0];
+          expect(message.messageId).toBe(messageId);
+          expect(message.url).toBe("https://example.com");
+          expect(message.labels).toEqual([label]);
+          expect(message.logs.length).toBeGreaterThan(0);
+          expect(message.logs[0]).not.toHaveProperty("url");
+          expect(message.logs[0]).not.toHaveProperty("messageId");
+          expect(message.state).toBeDefined();
+        },
+        { timeout: 20_000, interval: 1000 }
+      );
+    },
+    { timeout: 30_000 }
+  );
+});
+
+describe("logs grouped by message - mocked", () => {
+  const token = "mock-token";
+
+  test("should call /v2/logs/messages with the logs filters", async () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+    await mockQStashServer({
+      execute: async () => {
+        await client.logs({
+          groupBy: "messageId",
+          filter: { urlGroup: "group", label: ["a", "b"], state: "FAILED" },
+          cursor: "123",
+          count: 5,
+        });
+      },
+      responseFields: { body: { messages: [] }, status: 200 },
+      receivesRequest: {
+        method: "GET",
+        token,
+        url: `${MOCK_QSTASH_SERVER_URL}/v2/logs/messages?count=5&label=a&label=b&state=FAILED&topicName=group&cursor=123`,
+      },
+      validateRequest: (request) => {
+        const parameters = new URL(request.url).searchParams;
+        expect(parameters.get("topicName")).toBe("group");
+        expect(parameters.getAll("label")).toEqual(["a", "b"]);
+        expect(parameters.has("groupBy")).toBe(false);
+      },
+    });
+  });
+
+  test("should send messageIds as repeated query params", async () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+    await mockQStashServer({
+      execute: async () => {
+        await client.logs({ groupBy: "messageId", messageIds: ["id-1", "id-2"] });
+      },
+      responseFields: { body: { messages: [] }, status: 200 },
+      receivesRequest: {
+        method: "GET",
+        token,
+        url: `${MOCK_QSTASH_SERVER_URL}/v2/logs/messages?messageIds=id-1&messageIds=id-2`,
+      },
+    });
+  });
+
+  test("should parse messages and map topicName to urlGroup", async () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+    const message: MessageLog = {
+      messageId: "msg-1",
+      url: "https://example.com",
+      topicName: "group",
+      header: { "Content-Type": ["text/plain"] },
+      body: "aGVsbG8=",
+      method: "POST",
+      labels: ["a"],
+      state: "DELIVERED",
+      logs: [
+        { time: 1, state: "CREATED" },
+        { time: 2, state: "ACTIVE" },
+        { time: 3, state: "DELIVERED", responseStatus: 200, duration: 12 },
+      ],
+    };
+    let result: GetMessageLogsResponse | undefined;
+    await mockQStashServer({
+      execute: async () => {
+        result = await client.logs({ groupBy: "messageId" });
+      },
+      responseFields: { body: { cursor: "next", messages: [message] }, status: 200 },
+      receivesRequest: {
+        method: "GET",
+        token,
+        url: `${MOCK_QSTASH_SERVER_URL}/v2/logs/messages`,
+      },
+    });
+    expect(result).toEqual({ cursor: "next", messages: [{ ...message, urlGroup: "group" }] });
+  });
+
+  test("should pick the response type from groupBy", () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+
+    // Never called: `tsc` checks these, there is nothing to run.
+    const typeChecks = async () => {
+      const flat: GetLogsResponse = await client.logs({ count: 1 });
+      const grouped: GetMessageLogsResponse = await client.logs({ groupBy: "messageId" });
+
+      // @ts-expect-error the flat response has no messages
+      expect(flat.messages);
+      // @ts-expect-error the grouped response has no top-level logs
+      expect(grouped.logs);
+      // @ts-expect-error only "messageId" is supported
+      await client.logs({ groupBy: "url" });
+    };
+    expect(typeChecks).toBeFunction();
   });
 });

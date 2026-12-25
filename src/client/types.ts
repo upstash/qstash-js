@@ -7,6 +7,7 @@ export type State =
   | "ERROR"
   | "RETRY"
   | "FAILED"
+  | "CANCEL_REQUESTED"
   | "CANCELED"
   | "IN_PROGRESS";
 
@@ -69,6 +70,73 @@ export type GetLogsPayload = {
  * @deprecated
  */
 export type GetEventsPayload = GetLogsPayload;
+
+/**
+ * One event in the life of a message, as returned by `client.logs({ groupBy: "messageId" })`.
+ *
+ * Holds only what changes from event to event; the message itself is on `MessageLog`.
+ */
+export type MessageLogEntry = {
+  time: number;
+  state: State;
+  error?: string;
+  nextDeliveryTime?: number;
+  responseStatus?: number;
+  /** Base64 encoded response body. */
+  responseBody?: string;
+  responseHeaders?: Record<string, string[]>;
+  /** Duration of the delivery attempt in milliseconds. */
+  duration?: number;
+  /** Set only when it differs from the message's `callerIp`, e.g. the client that canceled it. */
+  callerIp?: string;
+};
+
+/**
+ * A message and its logs, as returned by `client.logs({ groupBy: "messageId" })`.
+ */
+export type MessageLog = {
+  messageId: string;
+  /** The state of the message, worked out from its logs. */
+  state: State;
+  /** The logs of the message, without the message metadata. */
+  logs: MessageLogEntry[];
+  url: string;
+  urlGroup?: string;
+  topicName?: string;
+  endpointName?: string;
+  scheduleId?: string;
+  queueName?: string;
+  dlqId?: string;
+  header?: Record<string, string[]>;
+  body?: string; // base64 encoded
+  method?: HTTPMethods;
+  timeout?: number;
+  maxRetries?: number;
+  retryDelayExpr?: string;
+  callback?: string;
+  callbackHeaders?: Record<string, string[]>;
+  failureCallback?: string;
+  failureCallbackHeaders?: Record<string, string[]>;
+  flowControlKey?: string;
+  rate?: number;
+  period?: number;
+  parallelism?: number;
+  /**
+   * @deprecated Use `labels` instead. When a message has multiple labels, this
+   *   field only contains the first one.
+   */
+  label?: string;
+  labels?: string[];
+  callerIp?: string;
+  redactFields?: string[];
+  host?: string;
+  path?: string;
+};
+
+export type GetMessageLogsPayload = {
+  cursor?: string;
+  messages: Omit<MessageLog, "urlGroup">[];
+};
 
 export type WithCursor<T> = T & { cursor?: number };
 
