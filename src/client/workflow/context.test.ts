@@ -1,3 +1,5 @@
+// bun-types declares the `rejects` matchers as returning void, but they return a promise
+/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression */
 /* eslint-disable unicorn/consistent-function-scoping */
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 import { describe, test, expect } from "bun:test";
@@ -117,12 +119,12 @@ describe("context tests", () => {
     });
 
     await mockQStashServer({
-      execute: () => {
+      execute: async () => {
         const throws = () =>
           context.run("my-step", () => {
             return "my-result";
           });
-        expect(throws).toThrowError("Aborting workflow after executing step 'my-step'.");
+        await expect(throws()).rejects.toThrow("Aborting workflow after executing step 'my-step'.");
       },
       responseFields: {
         status: 200,
@@ -171,11 +173,11 @@ describe("disabled workflow context", () => {
     test("run", async () => {
       let called = false;
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           const throws = disabledContext.run("run-step", () => {
             return 1;
           });
-          expect(throws).rejects.toThrow(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrow(QStashWorkflowAbort);
           called = true;
         },
         responseFields: {
@@ -189,9 +191,9 @@ describe("disabled workflow context", () => {
     test("sleep", async () => {
       let called = false;
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           const throws = disabledContext.sleep("sleep-step", 1);
-          expect(throws).rejects.toThrow(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrow(QStashWorkflowAbort);
           called = true;
         },
         responseFields: {
@@ -205,9 +207,9 @@ describe("disabled workflow context", () => {
     test("run", async () => {
       let called = false;
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           const throws = disabledContext.sleepUntil("sleepUntil-step", 1);
-          expect(throws).rejects.toThrow(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrow(QStashWorkflowAbort);
           called = true;
         },
         responseFields: {
@@ -221,9 +223,9 @@ describe("disabled workflow context", () => {
     test("run", async () => {
       let called = false;
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           const throws = disabledContext.call("call-step", "some-url", "GET");
-          expect(throws).rejects.toThrow(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrow(QStashWorkflowAbort);
           called = true;
         },
         responseFields: {
@@ -328,11 +330,11 @@ describe("disabled workflow context", () => {
 
       let called = false;
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           const throws = context.run("step", async () => {
             return await Promise.resolve("result");
           });
-          expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
           called = true;
         },
         responseFields: {
@@ -375,11 +377,11 @@ describe("disabled workflow context", () => {
 
       let called = false;
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           const throws = context.run("step", () => {
             return Promise.resolve("result");
           });
-          expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
           called = true;
         },
         responseFields: {
@@ -422,11 +424,11 @@ describe("disabled workflow context", () => {
 
       let called = false;
       await mockQStashServer({
-        execute: () => {
+        execute: async () => {
           const throws = context.run("step", () => {
             return "result";
           });
-          expect(throws).rejects.toThrowError(QStashWorkflowAbort);
+          await expect(throws).rejects.toThrowError(QStashWorkflowAbort);
           called = true;
           called = true;
         },

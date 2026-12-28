@@ -1,3 +1,5 @@
+// bun-types declares the `rejects` matchers as returning void, but they return a promise
+/* eslint-disable @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression */
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /* eslint-disable @typescript-eslint/no-deprecated */
@@ -89,7 +91,7 @@ describe("DLQ", () => {
       expect(dlqMessageAfter).toBeUndefined();
 
       // Single-item delete should preserve 404 semantics when item no longer exists.
-      expect(client.dlq.delete(deletedDlqId)).rejects.toThrow();
+      await expect(client.dlq.delete(deletedDlqId)).rejects.toThrow();
     },
     { timeout: 30_000 }
   );
@@ -636,7 +638,7 @@ describe("DLQ", () => {
       expect(retryResult.responses).toBeInstanceOf(Array);
       expect(retryResult.responses.length).toBe(1);
       expect(retryResult.responses[0].messageId).toBeDefined();
-      expect(client.dlq.delete(dlqMessage!.dlqId)).rejects.toThrow();
+      await expect(client.dlq.delete(dlqMessage!.dlqId)).rejects.toThrow();
     },
     { timeout: 30_000 }
   );
@@ -831,9 +833,8 @@ describe("DLQ", () => {
     expect(result).toEqual({ deleted: 0 });
   });
 
-  // eslint-disable-next-line @typescript-eslint/require-await
   test("should throw when delete is called with { dlqIds: [] }", async () => {
-    expect(client.dlq.delete({ dlqIds: [] })).rejects.toThrow("Empty dlqIds array");
+    await expect(client.dlq.delete({ dlqIds: [] })).rejects.toThrow("Empty dlqIds array");
   });
 
   test(
@@ -1005,21 +1006,19 @@ describe("DLQ", () => {
 
   test(
     "should get server error when sending wrong filter field with typo",
-    // eslint-disable-next-line @typescript-eslint/require-await
     async () => {
       // Sending an unknown/typo filter field should cause the server to return an error
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const bogusFilter = { filter: { labeel: "some-value" } } as any;
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument
       const promise = client.dlq.delete(bogusFilter);
-      expect(promise).rejects.toThrow();
+      await expect(promise).rejects.toThrow();
     },
     { timeout: 10_000 }
   );
 
-  // eslint-disable-next-line @typescript-eslint/require-await
   test("should throw when retry is called with { dlqIds: [] }", async () => {
-    expect(client.dlq.retry({ dlqIds: [] })).rejects.toThrow("Empty dlqIds array");
+    await expect(client.dlq.retry({ dlqIds: [] })).rejects.toThrow("Empty dlqIds array");
   });
 });
 
@@ -1041,12 +1040,12 @@ describe("DLQ - mocked early return", () => {
 
   test("should not send request when delete is called with { dlqIds: [] } and throw", async () => {
     await mockQStashServer({
-      execute: () => {
+      execute: async () => {
         const mockClient = new Client({
           token: "mock-token",
           baseUrl: MOCK_QSTASH_SERVER_URL,
         });
-        expect(mockClient.dlq.delete({ dlqIds: [] })).rejects.toThrow("Empty dlqIds array");
+        await expect(mockClient.dlq.delete({ dlqIds: [] })).rejects.toThrow("Empty dlqIds array");
       },
       responseFields: { body: {}, status: 200 },
       receivesRequest: false,
@@ -1070,12 +1069,12 @@ describe("DLQ - mocked early return", () => {
 
   test("should not send request when retry is called with { dlqIds: [] } and throw", async () => {
     await mockQStashServer({
-      execute: () => {
+      execute: async () => {
         const mockClient = new Client({
           token: "mock-token",
           baseUrl: MOCK_QSTASH_SERVER_URL,
         });
-        expect(mockClient.dlq.retry({ dlqIds: [] })).rejects.toThrow("Empty dlqIds array");
+        await expect(mockClient.dlq.retry({ dlqIds: [] })).rejects.toThrow("Empty dlqIds array");
       },
       responseFields: { body: {}, status: 200 },
       receivesRequest: false,
@@ -1096,7 +1095,6 @@ describe("DLQ - mocked early return", () => {
     });
   });
 
-  // eslint-disable-next-line @typescript-eslint/require-await
   test("http client should throw when empty array is passed in query params", async () => {
     const mockClient = new Client({
       token: "mock-token",
@@ -1110,7 +1108,7 @@ describe("DLQ - mocked early return", () => {
       path: ["v2", "dlq"],
       query: { dlqIds: [] as string[] },
     });
-    expect(promise).rejects.toThrow("Empty array");
+    await expect(promise).rejects.toThrow("Empty array");
   });
 });
 
