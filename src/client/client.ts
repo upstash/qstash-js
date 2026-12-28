@@ -419,7 +419,7 @@ export type PublishJsonRequest = Omit<PublishRequest, "body"> & {
  * @see node_modules/@upstash/qstash/docs/examples/logs.mdx
  */
 export type LogsRequest = {
-  /** Max 1000. Defaults to 10 when `groupBy` is used. */
+  /** Maximum number of logs to return. Default and max is 1000. */
   count?: number;
   /** Set to `"messageId"` to get one item per message, see `MessageLogsRequest`. */
   groupBy?: undefined;
@@ -432,7 +432,10 @@ export type LogsRequest = {
  */
 export type MessageLogsRequest = {
   groupBy: "messageId";
-  /** Maximum number of messages to return. */
+  /**
+   * Maximum number of messages to return. Default and max is 10, use `cursor` to get more.
+   * Can't be more than 1 with a `messageId` filter.
+   */
   count?: number;
 } & LogsListRequest;
 
