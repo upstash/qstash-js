@@ -18,16 +18,17 @@ export default {
       return new Response("Missing Upstash-Signature header", { status: 401 });
     }
 
-    const isValid = await c.verify({
-      signature: request.headers.get("Upstash-Signature")!,
-      body,
-    });
-
-    console.log("isValid", isValid);
-
-    if (!isValid) {
+    try {
+      await c.verify({
+        signature: request.headers.get("Upstash-Signature")!,
+        body,
+      });
+    } catch (error) {
+      // `verify` throws when the signature is invalid or expired
+      console.error("Invalid signature:", error);
       return new Response("Invalid signature", { status: 401 });
     }
+
     return new Response("Hello World!");
   },
 };

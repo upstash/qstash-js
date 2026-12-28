@@ -4,14 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@upstash/qstash": "latest"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20230821.0",
-    "typescript": "^5.2.2",
-    "wrangler": "^3.80.0"
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
   }
 }

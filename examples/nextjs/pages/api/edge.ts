@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifySignatureAppRouter } from "@upstash/qstash/dist/nextjs";
+import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 
 async function handler(req: NextRequest) {
   console.log(req.headers);
@@ -15,7 +15,4 @@ export default verifySignatureAppRouter(handler);
 
 export const config = {
   runtime: "edge",
-  api: {
-    bodyParser: false,
-  },
 };

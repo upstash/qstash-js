@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { verifySignature } from "@upstash/qstash/dist/nextjs";
+import { verifySignature } from "@upstash/qstash/nextjs";
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   console.log(req.headers);

@@ -1,11 +1,9 @@
-<script>
-    import { writable } from 'svelte/store';
-
+<script lang="ts">
     // Hardcoded URL and payload
-    const url = 'http://localhost:5173/api';
+    const url = '/api';
     const payload = { key: 'value' };
 
-    let result = writable('');
+    let result = $state('');
 
     async function sendRequest() {
         try {
@@ -17,19 +15,19 @@
                 body: JSON.stringify(payload)
             });
             const data = await response.text();
-            result.set(JSON.stringify(data, null, 2));
+            result = JSON.stringify(data, null, 2);
         } catch (error) {
-            result.set(`Error: ${error.message}`);
+            result = `Error: ${error instanceof Error ? error.message : error}`;
         }
     }
 </script>
 
 <main>
     <h1>Send POST Request</h1>
-    <button on:click={sendRequest}>Send Request</button>
+    <button onclick={sendRequest}>Send Request</button>
 
     <h2>Result:</h2>
-    <pre>{$result}</pre>
+    <pre>{result}</pre>
 </main>
 
 <style>

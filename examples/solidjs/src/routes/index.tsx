@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js';
 
 function App() {
   // Hardcoded URL and payload
-  const url = 'http://localhost:3000/api';
+  const url = '/api';
   const payload = { key: 'value' };
 
   const [result, setResult] = createSignal('');
@@ -19,7 +19,7 @@ function App() {
       const data = await response.text();
       setResult(JSON.stringify(data, null, 2));
     } catch (error) {
-      setResult(`Error: ${error.message}`);
+      setResult(`Error: ${error instanceof Error ? error.message : error}`);
     }
   };
 

@@ -23,7 +23,7 @@ export const POST = async (request: NextRequest) => {
   } catch (error) {
     return new NextResponse(JSON.stringify({
       success: false,
-      message: error
-    }))
+      message: error instanceof Error ? error.message : "Unknown error"
+    }), { status: 500 })
   }
 }

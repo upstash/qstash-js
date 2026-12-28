@@ -1,23 +1,40 @@
-import type { APIGatewayEvent, APIGatewayProxyResult, Context } from "aws-lambda";
+import type { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from "aws-lambda";
 
 import { Receiver } from "@upstash/qstash";
+
 const receiver = new Receiver({
-  currentSigningKey: process.env["QSTASH_CURRENT_SIGNING_KEY"]!,
-  nextSigningKey: process.env["QSTASH_Next_SIGNING_KEY"]!,
+  currentSigningKey: process.env.QSTASH_CURRENT_SIGNING_KEY,
+  nextSigningKey: process.env.QSTASH_NEXT_SIGNING_KEY,
 });
 
 export const handler = async (
-  event: APIGatewayEvent,
-  _context: Context,
+  event: APIGatewayProxyEvent,
+  _context: Context
 ): Promise<APIGatewayProxyResult> => {
-  const isValid = await receiver.verify({
-    signature: event.headers["upstash-signature"]!,
-    body: event.body!,
-    url: `https://${event.requestContext.domainName}`,
-  });
+  const signature = event.headers["upstash-signature"] ?? event.headers["Upstash-Signature"];
+  if (!signature) {
+    return { statusCode: 401, body: "Upstash-Signature header is missing" };
+  }
 
-  console.log({ isValid });
+  const body = event.isBase64Encoded
+    ? Buffer.from(event.body ?? "", "base64").toString("utf8")
+    : (event.body ?? "");
+
+  try {
+    await receiver.verify({
+      signature,
+      body,
+      // Must equal the URL the message was published to. Add the path if you publish to one.
+      url: `https://${event.requestContext.domainName}`,
+    });
+  } catch (error) {
+    // `verify` throws when the signature is invalid or expired
+    console.error("Invalid signature:", error);
+    return { statusCode: 401, body: "Invalid signature" };
+  }
+
   // Add your business logic here
+  console.log("Received a message from QStash:", body);
 
   return {
     statusCode: 200,

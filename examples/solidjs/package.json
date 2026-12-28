@@ -3,25 +3,26 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vinxi dev",
-    "build": "vinxi build",
-    "start": "vinxi start"
+    "typecheck": "tsc",
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "node .output/server/index.mjs"
   },
   "devDependencies": {
-    "autoprefixer": "^10.4.19",
-    "postcss": "^8.4.38",
-    "tailwindcss": "^3.4.3",
-    "vinxi": "^0.3.12"
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
-    "@solidjs/meta": "0.29.4",
-    "@solidjs/router": "^0.13.6",
-    "@solidjs/start": "^1.0.2",
+    "@solidjs/router": "^1.0.0",
+    "@solidjs/start": "^2.2.6",
     "@upstash/qstash": "latest",
-    "solid-js": "^1.8.17"
+    "nitro": "^3.0.26122300",
+    "solid-js": "^1.9.15",
+    "vite": "^8.4.6"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=24"
   },
   "version": "0.0.0"
 }

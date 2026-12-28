@@ -1,16 +1,20 @@
 {
   "name": "nodejs",
   "version": "0.0.0",
+  "private": true,
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node --env-file=.env index.js",
+    "custom-headers": "node --env-file=.env customHeaders.js"
   },
   "keywords": [],
   "author": "Andreas Thomas",
   "license": "ISC",
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
-    "@upstash/qstash": "latest",
-    "isomorphic-fetch": "^3.0.0"
+    "@upstash/qstash": "latest"
   }
 }
