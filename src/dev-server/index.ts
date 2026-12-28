@@ -45,11 +45,7 @@ export const ensureDevelopmentServer = async (
 
   // Don't spawn during a build (`next build`, etc.) — the route module may be
   // evaluated at build time but the dev binary should only run in `next dev`.
-  // Also short-circuit in production so an accidental devMode: true in prod
-  // doesn't try to download a binary.
-  const procEnv = _processGlobal()?.env;
-  if (procEnv?.NEXT_PHASE === "phase-production-build") return;
-  if (procEnv?.NODE_ENV === "production") return;
+  if (getProcessEnvironment("NEXT_PHASE") === "phase-production-build") return;
 
   const runtime = getRuntime();
 
@@ -134,12 +130,14 @@ const startPipeline = async (env?: Record<string, string | undefined>): Promise<
 
 /**
  * Determine if dev mode should be active.
- * `devMode` param takes priority: `true` → on, `false` → off, `undefined` → check env.
+ * Always off when `NODE_ENV` is `production`. Otherwise the `devMode` param takes
+ * priority: `true` → on, `false` → off, `undefined` → check env.
  */
 export const shouldUseDevelopmentMode = (
   devMode: boolean | undefined,
   env: Record<string, string | undefined> | undefined
 ): boolean => {
+  if (isProduction(env)) return false;
   if (devMode !== undefined) return devMode;
 
   const value = env?.QSTASH_DEV ?? getProcessEnvironment("QSTASH_DEV");
@@ -182,6 +180,20 @@ export const getRuntime = (): Runtime => {
   }
   // Bun also sets process.release.name to "node", so this covers both
   return "nodejs";
+};
+
+const isProduction = (env: Record<string, string | undefined> | undefined): boolean =>
+  (env?.NODE_ENV ?? getProcessEnvironment("NODE_ENV") ?? getInlinedNodeEnvironment()) ===
+  "production";
+
+/** Literal read, so a `NODE_ENV` inlined by a bundler still resolves. */
+const getInlinedNodeEnvironment = (): string | undefined => {
+  try {
+    return process.env.NODE_ENV;
+  } catch {
+    // No `process` in this runtime
+    return undefined;
+  }
 };
 
 const getProcessEnvironment = (key: string): string | undefined => {

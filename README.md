@@ -163,7 +163,7 @@ import { Client } from "@upstash/qstash";
 const client = new Client({ devMode: true });
 ```
 
-The same flag works on the receiving side: pass `devMode: true` to `Receiver` or `verifySignature*` to verify signatures with the dev server's keys. Dev mode is automatically a no-op when `NODE_ENV=production` and in browser/edge runtimes.
+The same flag works on the receiving side: pass `devMode: true` to `Receiver` or `verifySignature*` to verify signatures with the dev server's keys. Dev mode is automatically a no-op when `NODE_ENV=production`. Browser and edge runtimes can't start the dev server, so start it yourself there.
 
 ### Dev server binary
 
