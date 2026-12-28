@@ -1,15 +1,20 @@
 name: Release
 
 on:
-  workflow_call:
-    inputs:
-      prerelease:
-        type: boolean
-        required: true
+  release:
+    types:
+      - published
+
+permissions:
+  contents: read
 
 jobs:
   release:
     name: Release
+    if: github.repository == 'upstash/qstash-js'
+    permissions:
+      id-token: write
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
@@ -41,14 +46,14 @@ jobs:
         run: bun run build
 
       - name: Publish
-        if: ${{ !inputs.prerelease }}
+        if: ${{ !github.event.release.prerelease }}
         working-directory: ./dist
         run: |
           npm pkg delete scripts.prepare
           npm publish --access public --provenance
 
       - name: Publish release candidate
-        if: ${{ inputs.prerelease }}
+        if: ${{ github.event.release.prerelease }}
         working-directory: ./dist
         run: |
           npm pkg delete scripts.prepare

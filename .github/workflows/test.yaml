@@ -1,7 +1,16 @@
 name: Tests
 
 on:
-  workflow_call:
+  pull_request:
+
+permissions:
+  contents: read
+
+# E2E suites share an account and perform account-wide cleanup.
+# Queue across branches so one run cannot delete another run's fixtures.
+concurrency:
+  group: qstash-ci-shared-account
+  queue: max
 
 env:
   QSTASH_TOKEN: ${{ secrets.QSTASH_TOKEN }}
@@ -11,6 +20,8 @@ env:
   OPENAI_ORGANIZATION: ${{ secrets.OPENAI_ORGANIZATION }}
 jobs:
   local-tests:
+    # Fork PRs have no secrets and cannot publish the ci version.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
 
     name: QStash Tests
@@ -89,6 +100,7 @@ jobs:
         run: bun scripts/check-receiver-runtime.mjs
 
   cloudflare-workers-local-build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     name: CF Workers Local Build
     steps:
@@ -199,6 +211,7 @@ jobs:
           DEPLOYMENT_URL: https://upstash-qstash.upsdev.workers.dev
 
   nextjs-local-build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     name: NextJS Local Build (Node ${{ matrix.node }})
     strategy:
@@ -331,6 +344,10 @@ jobs:
         working-directory: examples/nextjs
 
   release:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      id-token: write
+      contents: read
     concurrency: release
     outputs:
       version: ${{ steps.version.outputs.version }}
