@@ -7,8 +7,3 @@ dist
 .vercel
 .DS_Store
 .idea
-
-# workflow
-examples/workflow/*/package-lock.json
-examples/workflow/ngrok.log
-restart.sh
