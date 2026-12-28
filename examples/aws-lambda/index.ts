@@ -24,7 +24,8 @@ export const handler = async (
     await receiver.verify({
       signature,
       body,
-      // Must equal the URL the message was published to. Add the path if you publish to one.
+      // Must equal the URL the message was published to. Publish to the function URL without its
+      // trailing slash, or add the path here.
       url: `https://${event.requestContext.domainName}`,
     });
   } catch (error) {

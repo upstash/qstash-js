@@ -29,7 +29,8 @@ const remember = (message: Message) => {
 
 const app = new Hono();
 
-// Called by the browser
+// Called by the browser. Anyone who can reach this endpoint can publish with your token,
+// so add authentication and rate limiting in a real app.
 app.post("/api/publish", async (c) => {
   const { text } = await c.req.json<{ text?: unknown }>().catch(() => ({ text: undefined }));
   if (typeof text !== "string" || !text.trim() || text.length > 200) {
