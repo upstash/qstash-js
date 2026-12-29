@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-empty-function */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { Mock } from "bun:test";
 import { createHash } from "node:crypto";
@@ -80,7 +81,7 @@ describe("dev mode and NODE_ENV", () => {
     stopDevServer();
     runningSpy = spyOn(health, "isDevServerRunning").mockResolvedValue(true);
     binarySpy = spyOn(binary, "ensureBinary").mockRejectedValue(new Error("not expected"));
-    warnSpy = spyOn(console, "warn");
+    warnSpy = spyOn(console, "warn").mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -112,7 +113,6 @@ describe("dev mode and NODE_ENV", () => {
         expect(await verify(NEXT_KEY, devMode)).toBe(true);
         expect(await verify(DEV_CREDENTIALS.currentSigningKey, devMode)).toBe(false);
         expect(await verify(DEV_CREDENTIALS.nextSigningKey, devMode)).toBe(false);
-        expect(warnSpy).not.toHaveBeenCalled();
       });
 
       test("verifySignature uses the configured keys", async () => {
@@ -136,7 +136,15 @@ describe("dev mode and NODE_ENV", () => {
           });
         }
         expect(runningSpy).not.toHaveBeenCalled();
-        expect(warnSpy).not.toHaveBeenCalled();
+      });
+
+      test("warns once that dev mode is ignored", async () => {
+        new Client({ devMode });
+        await verify(CURRENT_KEY, devMode);
+        await verify(CURRENT_KEY, devMode);
+
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(warnSpy.mock.calls[0][0]).toContain("Dev mode is ignored");
       });
     });
 
@@ -162,6 +170,14 @@ describe("dev mode and NODE_ENV", () => {
     environment.NODE_ENV = "production";
     expect(shouldUseDevelopmentMode(true, { NODE_ENV: "development" })).toBe(true);
     expect(shouldUseDevelopmentMode(true, {})).toBe(false);
+  });
+
+  test("does not warn in production when dev mode is off", () => {
+    environment.NODE_ENV = "production";
+    expect(shouldUseDevelopmentMode(undefined, {})).toBe(false);
+    expect(shouldUseDevelopmentMode(undefined, { QSTASH_DEV: "false" })).toBe(false);
+    expect(shouldUseDevelopmentMode(false, { QSTASH_DEV: "true" })).toBe(false);
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 
   test("ignores a malformed QSTASH_DEV in production", () => {

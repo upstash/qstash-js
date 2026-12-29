@@ -22,6 +22,9 @@ const _processGlobal = (): ProcessLike | undefined => {
 // Singleton promise so multiple callers (Client, HttpClient, etc.) share one startup sequence.
 let devServerPromise: Promise<void> | undefined;
 
+// Dev mode is checked on every request, so only warn the first time.
+let warnedAboutProduction = false;
+
 /**
  * Ensure the dev server is running, resolving once it's ready.
  *
@@ -98,12 +101,13 @@ export const startDevServer = async (): Promise<void> => {
 
 /**
  * Internal test helper (not part of the public API): stop the spawned dev
- * server, if any, and reset the singleton so the next start spawns fresh.
+ * server, if any, and reset the module state so the next start spawns fresh.
  * Lets tests release the port between runs.
  */
 export const stopDevServer = (): void => {
   stopCurrentServer();
   devServerPromise = undefined;
+  warnedAboutProduction = false;
 };
 
 const startPipeline = async (env?: Record<string, string | undefined>): Promise<void> => {
@@ -130,17 +134,21 @@ const startPipeline = async (env?: Record<string, string | undefined>): Promise<
 
 /**
  * Determine if dev mode should be active.
- * Always off when `NODE_ENV` is `production`. Otherwise the `devMode` param takes
- * priority: `true` → on, `false` → off, `undefined` → check env.
+ * Always off when `NODE_ENV` is `production`, with a warning if it was turned on.
+ * Otherwise the `devMode` param takes priority: `true` → on, `false` → off,
+ * `undefined` → check env.
  */
 export const shouldUseDevelopmentMode = (
   devMode: boolean | undefined,
   env: Record<string, string | undefined> | undefined
 ): boolean => {
-  if (isProduction(env)) return false;
-  if (devMode !== undefined) return devMode;
-
   const value = env?.QSTASH_DEV ?? getProcessEnvironment("QSTASH_DEV");
+
+  if (isProduction(env)) {
+    if (devMode ?? (value === "true" || value === "1")) warnAboutProduction();
+    return false;
+  }
+  if (devMode !== undefined) return devMode;
 
   if (value === undefined || value === "" || value === "false" || value === "0") return false;
   if (value === "true" || value === "1") return true;
@@ -180,6 +188,14 @@ export const getRuntime = (): Runtime => {
   }
   // Bun also sets process.release.name to "node", so this covers both
   return "nodejs";
+};
+
+const warnAboutProduction = (): void => {
+  if (warnedAboutProduction) return;
+  warnedAboutProduction = true;
+  console.warn(
+    `${DEV_PREFIX} Dev mode is ignored because NODE_ENV is "production". Remove QSTASH_DEV and devMode: true from your production setup.`
+  );
 };
 
 const isProduction = (env: Record<string, string | undefined> | undefined): boolean =>
