@@ -210,6 +210,20 @@ describe("logs", () => {
 describe("logs - mocked filter url shape", () => {
   const token = "mock-token";
 
+  test("keeps the filter and cursor when messageIds is undefined", async () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+    await mockQStashServer({
+      execute: () =>
+        client.logs({ messageIds: undefined, filter: { label: "agent" }, cursor: "123" }),
+      responseFields: { body: { events: [] }, status: 200 },
+      receivesRequest: {
+        method: "GET",
+        token,
+        url: `${MOCK_QSTASH_SERVER_URL}/v2/events?label=agent&cursor=123`,
+      },
+    });
+  });
+
   test("should send a single label as a single query param", async () => {
     const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
     await mockQStashServer({

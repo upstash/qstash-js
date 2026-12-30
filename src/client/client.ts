@@ -837,9 +837,9 @@ export class Client {
   ): Promise<GetLogsResponse | GetMessageLogsResponse> {
     const query = {
       count: request.count,
-      ...("messageIds" in request
-        ? { messageIds: request.messageIds }
-        : { ...renameUrlGroup(request.filter ?? {}), cursor: request.cursor }),
+      ...(request.messageIds === undefined
+        ? { ...renameUrlGroup(request.filter ?? {}), cursor: request.cursor }
+        : { messageIds: request.messageIds }),
     };
 
     if (request.groupBy === "messageId") {

@@ -1115,6 +1115,20 @@ describe("DLQ - mocked early return", () => {
 describe("DLQ - mocked filter url shape", () => {
   const token = "mock-token";
 
+  test("keeps the filter and cursor when dlqIds is undefined", async () => {
+    const client = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
+    await mockQStashServer({
+      execute: () =>
+        client.dlq.listMessages({ dlqIds: undefined, filter: { urlGroup: "jobs" }, cursor: "123" }),
+      responseFields: { body: { messages: [] }, status: 200 },
+      receivesRequest: {
+        method: "GET",
+        token,
+        url: `${MOCK_QSTASH_SERVER_URL}/v2/dlq?topicName=jobs&cursor=123`,
+      },
+    });
+  });
+
   test("should send a single label as a single query param", async () => {
     const mockClient = new Client({ token, baseUrl: MOCK_QSTASH_SERVER_URL });
     await mockQStashServer({

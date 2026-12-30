@@ -75,9 +75,9 @@ export class DLQ {
   }> {
     const query = {
       count: options.count,
-      ...("dlqIds" in options
-        ? { dlqIds: options.dlqIds }
-        : { ...renameUrlGroup(options.filter ?? {}), cursor: options.cursor }),
+      ...(options.dlqIds === undefined
+        ? { ...renameUrlGroup(options.filter ?? {}), cursor: options.cursor }
+        : { dlqIds: options.dlqIds }),
     };
 
     const messagesPayload = await this.http.request<DlqMessageGetPayload>({
