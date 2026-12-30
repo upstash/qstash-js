@@ -171,7 +171,9 @@ describe("startDevServer (public boundary)", () => {
         startDevServer()
       );
       expect(spy).not.toHaveBeenCalled();
-      expect(warnSpy).not.toHaveBeenCalled();
+      // Only the "dev mode is ignored" warning, no "could not start" one.
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0][0]).toContain("Dev mode is ignored");
     } finally {
       warnSpy.mockRestore();
       spy.mockRestore();

@@ -6,6 +6,7 @@ import type { HttpClient } from "./http";
 
 const MANAGED_KEYS = [
   "NODE_ENV",
+  "NEXT_PHASE",
   "QSTASH_DEV",
   "QSTASH_TOKEN",
   "QSTASH_URL",
@@ -70,7 +71,7 @@ describe("Client.fromEnv", () => {
   test("uses dev credentials without warning about the config", () => {
     environment.QSTASH_DEV = "true";
     // Keeps the constructor from starting the dev server.
-    environment.NODE_ENV = "production";
+    environment.NEXT_PHASE = "phase-production-build";
     const warn = spyOn(console, "warn").mockImplementation(() => {});
 
     try {

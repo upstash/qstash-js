@@ -86,6 +86,8 @@ type ClientConfig = {
    * - `false`: force dev mode off (ignores QSTASH_DEV env var)
    * - `undefined`: check QSTASH_DEV env var
    *
+   * Always off when NODE_ENV is "production".
+   *
    * @default undefined
    */
   devMode?: boolean;

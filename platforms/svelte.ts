@@ -16,6 +16,8 @@ type VerifySignatureConfig = {
    * - `false`: never use dev server signing keys (ignores QSTASH_DEV env var)
    * - `undefined`: check QSTASH_DEV env var
    *
+   * Always off when NODE_ENV is "production".
+   *
    * @default undefined
    */
   devMode?: boolean;

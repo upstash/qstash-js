@@ -42,8 +42,9 @@ export type VerifySignatureConfig = {
    * - `undefined`: check QSTASH_DEV env var
    *
    * When devMode is true, or devMode is undefined and QSTASH_DEV is "true" or "1", the configured
-   * keys are ignored and the local dev server's public keys are accepted. Never set QSTASH_DEV in
-   * production; pass devMode: false there to be safe.
+   * keys are ignored and the local dev server's public keys are accepted. Dev mode is always
+   * off when NODE_ENV is "production"; if your deployment does not set NODE_ENV, pass
+   * devMode: false there.
    *
    * @default undefined
    */
