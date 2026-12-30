@@ -34,10 +34,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
   }
   const body = Buffer.concat(chunks).toString("utf-8");
-  const valid = await receiver.verify({
-    signature,
-    body: body,
-  });
+  // `verify` throws when the signature is invalid or expired
+  const valid = await receiver.verify({ signature, body }).catch(() => false);
   if (!valid) {
     res.status(403).send("Signature is invalid");
     return res.end();

@@ -3,16 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "rm -rf dist && esbuild index.ts --bundle --minify --sourcemap --platform=node --target=es2020 --outfile=dist/index.js",
+    "typecheck": "tsc",
+    "build": "rm -rf dist && esbuild index.ts --bundle --minify --sourcemap --platform=node --target=node22 --outfile=dist/index.js",
     "push": "cd dist && zip -r index.zip index.js* && aws lambda update-function-code --function-name sdks-qstash-quickstart-typescript --zip-file fileb://index.zip"
   },
   "keywords": [],
   "author": "Andreas Thomas",
   "license": "ISC",
   "devDependencies": {
-    "@types/aws-lambda": "^8.10.119",
-    "@types/node": "^20.5.7",
-    "esbuild": "^0.25.0"
+    "@types/aws-lambda": "^8.10.166",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "@upstash/qstash": "latest"

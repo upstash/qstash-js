@@ -2,9 +2,11 @@
   "compilerOptions": {
     "target": "ESNext",
     "module": "ESNext",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "strict": true,
     "skipLibCheck": true,
     "lib": ["ESNext"],
-  }
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["src"]
 }

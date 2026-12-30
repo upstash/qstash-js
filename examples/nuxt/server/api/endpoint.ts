@@ -5,5 +5,5 @@ export default verifySignatureH3(async (event) => {
   await new Promise((resolve) => setTimeout(resolve, 1000));
 
   console.log("Success");
-  return { name: "John Doe", payload: readBody(event) };
+  return { name: "John Doe", payload: await readBody(event) };
 });
