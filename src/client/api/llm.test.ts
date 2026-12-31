@@ -1,8 +1,8 @@
-import { describe, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { Client } from "../client";
 import { MOCK_QSTASH_SERVER_URL, mockQStashServer } from "../workflow/test-utils";
 import { nanoid } from "../utils";
-import { anthropic, openai, custom } from "./llm";
+import { anthropic, openai, custom, upstash } from "./llm";
 
 describe("llm", () => {
   const customBaseUrl = `https://custom-llm-${nanoid()}.com`;
@@ -226,5 +226,43 @@ describe("llm", () => {
         },
       },
     });
+  });
+});
+
+describe("shared upstash provider", () => {
+  const callback = `https://website-${nanoid()}.com`;
+  const analyticsToken = `token-analytics-${nanoid()}`;
+  const model = `model-${nanoid()}`;
+  const tokenA = `token-qstash-a-${nanoid()}`;
+  const tokenB = `token-qstash-b-${nanoid()}`;
+
+  const publishWith = (token: string, provider: ReturnType<typeof upstash>) =>
+    mockQStashServer({
+      execute: async () => {
+        const client = new Client({ baseUrl: MOCK_QSTASH_SERVER_URL, token });
+        await client.publishJSON({
+          api: { name: "llm", provider, analytics: { name: "helicone", token: analyticsToken } },
+          body: { model },
+          callback,
+        });
+      },
+      responseFields: { body: { messageId: "msgId" }, status: 200 },
+      receivesRequest: {
+        method: "POST",
+        token,
+        url: "http://localhost:8080/v2/publish/https://qstash.helicone.ai/llm/v1/chat/completions",
+        body: { model },
+        headers: { "upstash-forward-authorization": `Bearer ${token}` },
+      },
+    });
+
+  test("should forward each client's own token and leave the provider unchanged", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    const provider = upstash();
+
+    await publishWith(tokenA, provider);
+    await publishWith(tokenB, provider);
+
+    expect(provider.token).toBe("");
   });
 });

@@ -16,12 +16,17 @@ export const getProviderInfo = (
 ): ProviderInfo => {
   const { name, provider, ...parameters } = api;
   // eslint-disable-next-line @typescript-eslint/no-deprecated
-  const finalProvider = provider ?? upstash();
+  const baseProvider = provider ?? upstash();
 
   // use upstash token if it's not set
-  if (finalProvider.owner === "upstash" && !finalProvider.token) {
-    finalProvider.token = upstashToken;
-  }
+  const finalProvider =
+    baseProvider.owner === "upstash" && !baseProvider.token
+      ? Object.assign(
+          Object.create(Object.getPrototypeOf(baseProvider) as object) as typeof baseProvider,
+          baseProvider,
+          { token: upstashToken }
+        )
+      : baseProvider;
 
   // validate provider
   if (!finalProvider.baseUrl) throw new TypeError("baseUrl cannot be empty or undefined!");
