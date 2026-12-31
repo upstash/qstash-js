@@ -284,3 +284,98 @@ describe("http logging", () => {
     }
   });
 });
+
+const createSseStream = (parts: (string | Uint8Array)[]) => {
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const part of parts) {
+        controller.enqueue(typeof part === "string" ? encoder.encode(part) : part);
+      }
+      controller.close();
+    },
+  });
+};
+
+describe("http requestStream", () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  test("should buffer SSE lines split across stream chunks", async () => {
+    const stream = createSseStream([
+      'data: {"id":"1","choices":[{"delta":{"con',
+      'tent":"hello"}}]}\n\ndat',
+      'a: {"id":"2","choices":[{"delta":{"content":" world"}}]}\n\ndata: [DONE]\n\n',
+    ]);
+    globalThis.fetch = (() =>
+      Promise.resolve(new Response(stream, { status: 200 }))) as unknown as typeof fetch;
+
+    const received: unknown[] = [];
+    for await (const chunk of makeClient(false).requestStream({
+      method: "POST",
+      path: ["v2", "llm", "v1", "chat", "completions"],
+    })) {
+      received.push(chunk);
+    }
+
+    expect(received).toEqual([
+      { id: "1", choices: [{ delta: { content: "hello" } }] },
+      { id: "2", choices: [{ delta: { content: " world" } }] },
+    ]);
+  });
+
+  test("should handle CRLF endings, split multi-byte UTF-8, and final line without newline", async () => {
+    const emojiBytes = new TextEncoder().encode("🚀");
+    const stream = createSseStream([
+      'data: {"id":"1","text":"',
+      emojiBytes.slice(0, 2),
+      emojiBytes.slice(2),
+      '"}\r\n\r\ndata: {"id":"2"}',
+    ]);
+    globalThis.fetch = (() =>
+      Promise.resolve(new Response(stream, { status: 200 }))) as unknown as typeof fetch;
+
+    const received: unknown[] = [];
+    for await (const chunk of makeClient(false).requestStream({
+      method: "POST",
+      path: ["v2", "llm", "v1", "chat", "completions"],
+    })) {
+      received.push(chunk);
+    }
+
+    expect(received).toEqual([
+      { id: "1", text: "🚀" },
+      { id: "2" },
+    ]);
+  });
+
+  test("should stop immediately and cancel the stream upon receiving [DONE]", async () => {
+    let canceled = false;
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {"id":"1"}\r\n\r\ndata: [DONE]\r\n\r\n'));
+        controller.enqueue(encoder.encode('data: {"id":"after-done"}\r\n\r\n'));
+      },
+      cancel() {
+        canceled = true;
+      },
+    });
+    globalThis.fetch = (() =>
+      Promise.resolve(new Response(stream, { status: 200 }))) as unknown as typeof fetch;
+
+    const received: unknown[] = [];
+    for await (const chunk of makeClient(false).requestStream({
+      method: "POST",
+      path: ["v2", "llm", "v1", "chat", "completions"],
+    })) {
+      received.push(chunk);
+    }
+
+    expect(received).toEqual([{ id: "1" }]);
+    expect(canceled).toBe(true);
+  });
+});

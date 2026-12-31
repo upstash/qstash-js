@@ -151,30 +151,35 @@ export class HttpClient implements Requester {
     const body: ReadableStream<Uint8Array> = response.body;
     const reader = body.getReader();
     const decoder = new TextDecoder();
+    let buffer = "";
 
     try {
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       while (true) {
         const { done, value } = await reader.read();
+        buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+
+        const lines = buffer.split("\n");
+        buffer = done ? "" : (lines.pop() ?? "");
+
+        for (const rawLine of lines) {
+          const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+          if (!line.startsWith("data: ")) {
+            continue;
+          }
+
+          const data = line.slice(6);
+          if (data === "[DONE]") {
+            // stops here last message is delivered
+            return;
+          }
+
+          yield JSON.parse(data) as ChatCompletionChunk;
+        }
+
         if (done) {
           // stops here when max token reached
           break;
-        }
-
-        const chunkText = decoder.decode(value, { stream: true });
-        const chunks = chunkText.split("\n").filter(Boolean);
-
-        for (const chunk of chunks) {
-          if (chunk.startsWith("data: ")) {
-            const data = chunk.slice(6);
-
-            if (data === "[DONE]") {
-              // stops here last message is delivered
-              break;
-            }
-
-            yield JSON.parse(data);
-          }
         }
       }
     } finally {
